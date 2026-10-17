@@ -159,6 +159,8 @@ local function apply3DJellySurface(target: GuiObject, toneKey: string, radius: n
 end
 ```
 
+> **Catatan Penting `ZIndex`:** Karena `InnerRim` memakai `ZIndex = target.ZIndex + 1` dan `GlossCap` memakai `ZIndex = target.ZIndex + 2`, pastikan semua konten tombol/pill (seperti `MenuIcon`, `MenuLabel`, `CoinsAmount`, `PlusButton`, dll.) diberi **`ZIndex = target.ZIndex + 3`** (atau lebih tinggi) agar berada di atas permukaan kaca glossy!
+
 ---
 
 ## 4. Detail Perubahan per Kuadran di `HUDScreen.luau`
@@ -214,6 +216,7 @@ end
    - Beri `UICorner` (`CornerRadius = UDim.new(0, 13)`), `UIStroke` (`Color = TR_OUTLINE`, `Thickness = 2`), dan `UIGradient` (`Rotation = 90`, `#FFFFFF` → `#D5EDF5`).
    - Tambahkan `ImageLabel` icon kura-kura kecil di kiri dalam `AreaBanner` (`Size = UDim2.fromOffset(18, 18)`, `Position = UDim2.new(0, 10, 0.5, -9)`, `BackgroundTransparency = 1`, `Image = TurboIcons.Turtles`).
    - Masukkan `self._areaLbl` (`Name = "AreaText"`) ke dalam `AreaBanner` (`Position = UDim2.fromOffset(32, 0)`, `Size = UDim2.new(1, -38, 1, 0)`, `Text = "TURTLE SANCTUARY"`, `TextColor3 = TR_OUTLINE`, `TextStrokeTransparency = 1`, `SetAttribute("PreserveTextColor", true)`, `SetAttribute("PreserveTextStroke", true)`).
+   - Pada `HUDScreen:Render` atau tempat lain yang mengubah `self._areaLbl.Text`, pastikan tetap aman karena `self._areaLbl` tetap merujuk ke `AreaText`.
 
 2. **Tombol `QuickActions` (`HOME`, `TRACK`, `UPGRADE` di `bottomCenter`):**
    - Ukuran desktop: `BottomFrame` lebar `436×84`, masing-masing tombol `140×50` (`CornerRadius = 18`). Saat `compact`: tinggi `44`, `CornerRadius = 14`.
@@ -229,9 +232,39 @@ end
 
 ---
 
-## 5. Checklist Verifikasi (Wajib Lulus)
+## 5. Bonus — Sinkronisasi Visual Store (`EggShopScreen.luau`) ke 3D Glossy Jelly Cushion
+
+Selain `HUDScreen.luau`, desain `Store / Improved` (`14:5166` s/d `14:1949`) dan komponen `TR / Store Polished Components` (`28:26637`) di Figma juga telah di-upgrade ke **3D Glossy Jelly Cushion** menggunakan palet resmi TurtleRace:
+
+- **`ModalShell` (Outer Store Frame — Vibrant Sky-Azure 3D Cushion):**
+  - Palet `ModalShell`: `Top = #75F0FF`, `Mid = #1E9FF5`, `Bottom = #0B63BD`, `Lip3D = #063875`, `Edge = #C7FAFF`, `CornerRadius = 24px`, `BottomLip = 9px`, `UIStroke = 3.5px (#142E47)`.
+- **`StoreScroller` (Bright Milky-Ice Recessed Content Well):**
+  - `UIGradient` vertikal `90°`: `#BCE8FA -> #DEF5FF -> #F5FCFF`, `CornerRadius = 18px`, `UIStroke = 2.5px (#142E47)`.
+- **`TR/Store/Header`:**
+  - Palet `Header`: `Top = #5CE6FF`, `Mid = #1478EB`, `Bottom = #08429C`, `Lip3D = #04245C`, `Edge = #C2F8FF`, `CornerRadius = 16px`, `BottomLip = 6px`.
+  - Tombol `Close`: Crimson Red (`#FF7369 -> #E63939 -> #B51D1D -> #7A1010`), `CornerRadius = 12px`, `UIStroke = 2.5px (#142E47)`.
+- **`TR/Store/SectionTab` (`Eggs`, `Gamepasses`, `Money`):**
+  - `Active`: Crimson Red (`#FF7066 -> #E63939 -> #B81D1D`, Lip `#7D1111`).
+  - `Inactive`: Steel-Navy Blue (`#6E9EE0 -> #3B65A3 -> #254473`, Lip `#172C4D`).
+- **`EggCard_*` (4 Kartu Telur Utama):**
+  - `MeadowShellEgg`: `['#F2FFE8', '#C6F794', '#6EE038', '#148A22', '#FFFFFF']`
+  - `MysticShellEgg`: `['#F8EBFF', '#DFA8FF', '#A654F7', '#5210A3', '#FFFFFF']`
+  - `AncientCarapaceEgg`: `['#FFF9DE', '#FFDF75', '#FFA819', '#B84D00', '#FFFFFF']`
+  - `TitanCrownEgg`: `['#FFF2E2', '#FFC480', '#FF7824', '#A82900', '#FFFFFF']`
+  - Nama Telur (`EggName`): Putih `#FFFFFF` + stroke `#142E47` (`2px`).
+  - Status (`EggStatus`): Putih `#FFFFFF` + stroke `#142E47` (`1.5px`).
+  - Ringkasan Odds (`OddsSummary`): Kuning Koin `#FFE23B` + stroke `#142E47` (`1.6px`).
+- **`TR/Store/Action` (`VIEW ALL ODDS`, `×1`, `×3`):**
+  - `Coins`: Hijau Emerald (`#88FF2E -> #2BD130 -> #109424`, Lip `#096116`)
+  - `Robux`: Biru Cerah (`#5CE6FF -> #1988F5 -> #0A52B8`, Lip `#063580`)
+  - `Info` (`VIEW ALL ODDS`): Cyan-Blue (`#5CE6FF -> #1490EB -> #0958AD`, Lip `#063875`)
+
+---
+
+## 6. Checklist Verifikasi (Wajib Lulus)
 
 - [ ] Tidak ada error/warning di Output Roblox Studio saat Play Solo.
 - [ ] Semua nama Instance utama (`TopFrame`, `ProfileContainer`, `CollectionButton`, `PlayerName`, `Currencies`, `CoinsPill`, `CoinsAmount`, `GemsPill`, `PearlsAmount`, `StreakPill`, `StreakAmount`, `LeftFrame`, `SHOPButton`, `TURTLESButton`, `TASKSButton`, `TasksClaimBadge`, `RightNav`, `TRADEButton`, `REWARDButton`, `SETTINGSButton`, `BottomFrame`, `AreaText`, `Center`, `HOMEButton`, `TRACKButton`, `UPGRADEButton`) tetap ada.
-- [ ] Semua tombol menampilkan 3D Bottom Lip + Raised Cushion Face (`InnerRim`) + Upper Glossy Dome (`GlossCap`) + `#142E47` Navy Border sesuai Figma `27:26154`.
+- [ ] Semua tombol menampilkan 3D Bottom Lip + Raised Cushion Face (`InnerRim`) + Upper Glossy Dome (`GlossCap`) + `#142E47` Navy Border sesuai Figma `27:26154` dan `14:5166`.
 - [ ] Tidak ada warna coklat; 100% menggunakan palet resmi TurtleRace.
+
