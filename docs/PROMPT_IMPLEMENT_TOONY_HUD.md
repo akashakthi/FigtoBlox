@@ -242,7 +242,7 @@ Selain `HUDScreen.luau`, desain `Store / Improved` (`14:5166` s/d `14:1949`) dan
   - `UIGradient` vertikal `90°`: `#BCE8FA -> #DEF5FF -> #F5FCFF`, `CornerRadius = 18px`, `UIStroke = 2.5px (#142E47)`.
 - **`TR/Store/Header`:**
   - Palet `Header`: `Top = #5CE6FF`, `Mid = #1478EB`, `Bottom = #08429C`, `Lip3D = #04245C`, `Edge = #C2F8FF`, `CornerRadius = 16px`, `BottomLip = 6px`.
-  - Tombol `Close` (`40×40`): Menggunakan icon 3D Toony Glossy Close baru (`assets/ui/toony-pop/TR_Toony_Icon_Close.png` / komponen Figma `TR/Store/Icon/Close`) dengan *soft coral-rose cushion* (`#FFBAC4 -> #F0657A -> #C43B52`), simbol `"✖"` *chunky* putih-krem 3D, dan *outline* `#142E47` (bukan merah menyengat).
+  - Tombol `Close` (`40×40`): Menggunakan icon **Vivid Ruby-Crimson 3D Glossy Close** (`assets/ui/toony-pop/TR_Toony_Icon_Close.png` / komponen Figma `TR/Store/Icon/Close`) dengan bodi merah *ruby-crimson* pekat & *glossy* (`#FF2A44 -> #D90B26 -> #8F0016`, tidak pudar), simbol `"✖"` *chunky* putih 3D, dan *outline* `#142E47`.
 - **`TR/Store/SectionTab` (`Eggs`, `Gamepasses`, `Money`):**
   - `Active` (`Eggs`): **Warm Honey-Gold / Sunburst Amber** (`Top = #FFF480`, `Mid = #FFC72C`, `Bottom = #E69100`, `Lip3D = #9E5800`, `Edge = #FFFFCC`) — senada dengan tombol `Turtles` / `Coins` di HUD dan tidak membuat mata lelah.
   - `Inactive` (`Gamepasses`, `Money`): **Soft Slate-Azure** (`Top = #78A8E8`, `Mid = #416FB0`, `Bottom = #284A80`, `Lip3D = #183059`, `Edge = #BFE0FF`).
@@ -263,20 +263,30 @@ Selain `HUDScreen.luau`, desain `Store / Improved` (`14:5166` s/d `14:1949`) dan
 
 ## 6. Bonus 2 — Sinkronisasi Visual Daily Login (`Rewards / Existing` & `Rewards / Improved` di Figma)
 
-Seluruh frame Daily Login (`14:12507` `Rewards / Existing / 1380×640` dan `14:12602` s/d `14:13316` `Rewards / Improved / *`) juga telah di-redesign dari tampilan datar menjadi **3D Glossy Jelly Cushion**:
+Seluruh frame Daily Login (`14:12507` `Rewards / Existing / 1380×640` dan `14:12602` s/d `14:13316` `Rewards / Improved / *`) telah di-redesign menjadi **3D Glossy Jelly Cushion** dengan **High-Contrast Dark Showcase Stage** dan **Progressive Rarity Escalation (Day 1 → Day 7)**:
 
 - **`ModalShell` (Outer Frame):** Vibrant Sky-Azure 3D Cushion (`#75F0FF → #1E9FF5 → #0B63BD`, Lip3D `#063875`, Edge `#C7FAFF`, `CornerRadius = 24px`, `UIStroke = 3.5px #142E47`).
-- **`Header` (`DAILY REWARDS`):** Royal-Cobalt 3D Jelly (`#5CE6FF → #1478EB → #08429C`, Lip3D `#04245C`) + tombol `Close` menggunakan icon 3D Toony Glossy Close (`TR_Toony_Icon_Close.png`).
+- **`Header` (`DAILY REWARDS`):** Royal-Cobalt 3D Jelly (`#5CE6FF → #1478EB → #08429C`, Lip3D `#04245C`) + tombol `Close` menggunakan **Vivid Ruby-Crimson 3D Glossy Close Icon** (`assets/ui/toony-pop/TR_Toony_Icon_Close.png`).
 - **`Content` (Inner Scroll Well):** Bright Milky-Ice Recessed Well (`#BCE8FA → #DEF5FF → #F5FCFF`, `CornerRadius = 18px`, `UIStroke = 2.5px #142E47`).
-- **Kartu `Day 1` s/d `Day 7 GRAND PRIZE` (Centered Layout + `RewardIconPod`):**
-  - Semua elemen di dalam kartu (`DAY N`, `RewardIconPod`, teks jumlah hadiah, dan tombol status) dipusatkan (`HorizontalAlignment = Center`).
-  - Icon `Coin` / `Gem` dibungkus di dalam **3D Glossy Squircle Pedestal (`RewardIconPod`)** (`68×64` untuk single reward, `112×64` menampilkan `Coin + Gem` berdampingan untuk `Day 4` & `Day 7 GRAND PRIZE`).
-  - Palet 3D Jelly per status/tier kartu:
-    - `Day 1–2 (Claimed)`: Mint-Ice (`['#F2FFF6', '#BDF7D0', '#6EE096', '#1B8A46', '#FFFFFF']`), tombol `✓ CLAIMED` Hijau Emerald (`#88FF2E → #2BD130 → #109424`).
-    - `Day 3 (Ready / Today)`: Warm Sunburst Gold (`['#FFFDF0', '#FFE266', '#FFA619', '#B85800', '#FFFFFF']`), tombol `CLAIM!` Honey-Gold (`#FFF480 → #FFC72C → #E69100`).
-    - `Day 4 (Locked Common)`: Sky-Cyan (`['#F0FBFF', '#B5E8FF', '#58C4F5', '#0D6EB8', '#FFFFFF']`), tombol `LOCKED` Frosted Steel (`#C2DCF2 → #87B0D1 → #5B86AB`).
-    - `Day 5–6 (Locked Rare)`: Amethyst-Lavender (`['#FAF0FF', '#E2B8FF', '#AC62F7', '#5812B0', '#FFFFFF']`).
-    - `Day 7 (Grand Prize)`: Royal Sunburst Gold-Orange (`['#FFF8DC', '#FFD44D', '#FF8819', '#AD3800', '#FFFFCC']`).
+- **Arsitektur Kartu `Day 1` s/d `Day 7` (Anti-Tabrakan Warna + Makin Tinggi Rarity Makin Meriah):**
+  1. **`DayHeaderRibbon` (3D Rarity Header Pill di bagian atas kartu):**
+     - `Day 1`: `'DAY 1'` — Common Steel-Blue (`#5CE6FF → #1E88E5 → #0D47A1`)
+     - `Day 2`: `'DAY 2'` — Uncommon Mint-Emerald (`#75FF9E → #1ED760 → #0B8A3E`)
+     - `Day 3`: `'★ DAY 3 · TODAY!'` — Active Sunburst Gold (`#FFF066 → #FFB300 → #CC6600`) di atas kartu **Electric Aqua-Cyan** (`#E8FFFF → #78EEFF → #19BDF5`) sehingga tombol kuning `CLAIM!` dan koin emas tidak bertabrakan dengan warna kartu.
+     - `Day 4`: `'DAY 4 · RARE'` — Rare Sapphire-Cobalt (`#63B8FF → #1968E6 → #0A358A`)
+     - `Day 5`: `'★ DAY 5 · EPIC'` — Epic Royal Amethyst (`#E580FF → #9B26E6 → #52098A`)
+     - `Day 6`: `'★ DAY 6 · EPIC+'` — Epic+ Magenta-Berry (`#FF80D5 → #E01988 → #85064E`)
+     - `Day 7`: `'👑 DAY 7 · GRAND PRIZE JACKPOT 👑'` — Legendary Crimson-Gold (`#FF854D → #E62E19 → #8A0B0B`) di atas kartu **Sunburst Gold-Amber** (`#FFFCE0 → #FFD84D → #FF8C19`).
+  2. **`RewardIconPod` (High-Contrast Dark Midnight Showcase Stage):**
+     - Menggunakan panggung gelap kontras tinggi (`#1A3B63 → #0E223B` untuk Day 1–4, `#2B1452 → #15072E` untuk Day 5–6, `#2E1654 → #14082B` dengan *golden inner glow* `#FFD438` untuk Day 7) sehingga icon `Coin` kuning dan `Gem` biru muda 100% menyala dan **tidak pernah bertabrakan** dengan warna bodi kartu.
+  3. **Komposisi Icon Progresif (Makin Tinggi Hari Makin Meriah):**
+     - `Day 1`: `1× Coin` (`40×40`)
+     - `Day 2`: `1× Gem/Pearl` (`42×42`)
+     - `Day 3 (Today)`: `2× Overlapping Gold Coins` (`36×36` + `44×44`, `itemSpacing = -10`)
+     - `Day 4 (Rare)`: `2× Coins + 1× Gem` (`34×34` + `42×42` + `38×38`, `itemSpacing = -6`)
+     - `Day 5 (Epic)`: `3× Gold Coin Treasure Fan` (`34×34` + `46×46` + `34×34`, `itemSpacing = -8`)
+     - `Day 6 (Epic+)`: `3× Diamond Pearl Cluster` (`34×34` + `46×46` + `34×34`, `itemSpacing = -8`)
+     - `Day 7 (Grand Prize Jackpot)`: **`2× Gold Coins` + Icon Peti Harta Karun 3D (`assets/ui/toony-pop/TR_Toony_Icon_GrandPrizeChest.png`, `68×56`) + `2× Diamond Pearls`** di dalam panggung lebar (`288×58`).
 - **Footer CTA (`CLAIM TODAY'S REWARD`):** Emerald-Lime 3D Jelly Bar (`#88FF2E → #2BD130 → #109424`, Lip3D `#096116`, teks `FredokaOne` putih `#FFFFFF` + stroke `#142E47`).
 
 ---
@@ -286,6 +296,6 @@ Seluruh frame Daily Login (`14:12507` `Rewards / Existing / 1380×640` dan `14:1
 - [ ] Tidak ada error/warning di Output Roblox Studio saat Play Solo.
 - [ ] Semua nama Instance utama (`TopFrame`, `ProfileContainer`, `CollectionButton`, `PlayerName`, `Currencies`, `CoinsPill`, `CoinsAmount`, `GemsPill`, `PearlsAmount`, `StreakPill`, `StreakAmount`, `LeftFrame`, `SHOPButton`, `TURTLESButton`, `TASKSButton`, `TasksClaimBadge`, `RightNav`, `TRADEButton`, `REWARDButton`, `SETTINGSButton`, `BottomFrame`, `AreaText`, `Center`, `HOMEButton`, `TRACKButton`, `UPGRADEButton`) tetap ada.
 - [ ] Semua tombol menampilkan 3D Bottom Lip + Raised Cushion Face (`InnerRim`) + Upper Glossy Dome (`GlossCap`) + `#142E47` Navy Border sesuai Figma `27:26154`, `14:5166`, dan `14:12507`.
-- [ ] Tidak ada warna coklat atau merah menyengat; 100% menggunakan palet resmi TurtleRace.
+- [ ] Tidak ada warna coklat; tombol Close menggunakan icon 3D Vivid Ruby-Crimson (`TR_Toony_Icon_Close.png`) dan Day 7 menggunakan `TR_Toony_Icon_GrandPrizeChest.png`.
 
 

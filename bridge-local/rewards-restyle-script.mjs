@@ -1,6 +1,8 @@
 // Self-contained Figma Plugin API script that upgrades Daily Login ('Rewards / Existing / 1380×640'
-// and all 9 'Rewards / Improved / *' frames) to the 3D Glossy Jelly Cushion artstyle
-// using 100% the authentic TurtleRace color palette (#142E47 deep navy outlines, zero harsh red/brown).
+// and all 9 'Rewards / Improved / *' frames) AND updates the Store Close icon with:
+// 1. Vivid Ruby-Crimson 3D Glossy Close (X) icon (no faded pink)
+// 2. High-contrast Dark Midnight Showcase Stage ('RewardIconPod') so Gold Coins & Cyan Pearls never clash with card colors
+// 3. Progressive Rarity & Festivity from Day 1 (Common) -> Day 7 Grand Prize (Legendary Overflowing Treasure Chest!)
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,12 +10,18 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const closeIconPath = path.join(__dirname, 'data', 'images', 'TR_Toony_Icon_Close.png');
+const chestIconPath = path.join(__dirname, 'data', 'images', 'TR_Toony_Icon_GrandPrizeChest.png');
+
 const CLOSE_ICON_B64 = fs.existsSync(closeIconPath)
   ? fs.readFileSync(closeIconPath).toString('base64')
+  : '';
+const CHEST_ICON_B64 = fs.existsSync(chestIconPath)
+  ? fs.readFileSync(chestIconPath).toString('base64')
   : '';
 
 export const REWARDS_RESTYLE_SCRIPT = `
 const CLOSE_ICON_B64 = '${CLOSE_ICON_B64}';
+const CHEST_ICON_B64 = '${CHEST_ICON_B64}';
 await figma.loadAllPagesAsync();
 const page = figma.root.children.find(p => p.name === '02 Screens & Responsive QA') || figma.currentPage;
 await figma.setCurrentPageAsync(page);
@@ -47,19 +55,66 @@ function linearGrad(stops) {
 const TR_OUTLINE = '#142E47';
 const TR_SHADOW  = '#0D1D2D';
 
-// 100% Authentic TurtleRace Daily Rewards Palette: [topBright, midMain, bottomRich, lip3D, specularEdge]
+// 7-Day Rarity & Excitement Progression Palette (100% Authentic TurtleRace Rarity Hues)
+const DAY_THEMES = {
+  1: {
+    label: 'DAY 1',
+    cardPal: ['#F2FBFF', '#C4EBFA', '#7CC8EB', '#2D7BA6', '#FFFFFF'],
+    ribbonPal: ['#66C7FF', '#1E88E5', '#0D56A6'],
+    stageTop: '#1A3B63', stageBot: '#0E223B', stageRim: '#5CE6FF',
+    amountColor: '#FFE23B'
+  },
+  2: {
+    label: 'DAY 2',
+    cardPal: ['#EDFFF2', '#B3F7C6', '#58DE82', '#19873E', '#FFFFFF'],
+    ribbonPal: ['#6BFF8C', '#1FC74E', '#0E8530'],
+    stageTop: '#144538', stageBot: '#0A2920', stageRim: '#6BFF8C',
+    amountColor: '#75F5FF'
+  },
+  3: {
+    label: '★ DAY 3 · TODAY!',
+    cardPal: ['#E8FFFF', '#75F0FF', '#14B8F5', '#07689E', '#FFFFFF'],
+    ribbonPal: ['#FFF066', '#FFA600', '#C45A00'],
+    stageTop: '#1B3F6E', stageBot: '#0D2240', stageRim: '#FFE23B',
+    amountColor: '#FFE23B'
+  },
+  4: {
+    label: 'DAY 4 · RARE',
+    cardPal: ['#EDF4FF', '#9EC2FF', '#3E7BE6', '#174496', '#FFFFFF'],
+    ribbonPal: ['#70B5FF', '#2968DE', '#143D94'],
+    stageTop: '#1A2E5E', stageBot: '#0D1836', stageRim: '#70B5FF',
+    amountColor: '#FFE23B'
+  },
+  5: {
+    label: '★ DAY 5 · EPIC',
+    cardPal: ['#FAF0FF', '#DFA6FF', '#9838F5', '#4E0E9E', '#FFFFFF'],
+    ribbonPal: ['#E580FF', '#9824EB', '#5A0B9E'],
+    stageTop: '#33185C', stageBot: '#1B0B36', stageRim: '#E580FF',
+    amountColor: '#FFE23B'
+  },
+  6: {
+    label: '★ DAY 6 · EPIC+',
+    cardPal: ['#FFF0FB', '#FFA6E6', '#DE32AD', '#850C62', '#FFFFFF'],
+    ribbonPal: ['#FF73D9', '#CC1996', '#80085B'],
+    stageTop: '#47154A', stageBot: '#240929', stageRim: '#FF80DF',
+    amountColor: '#75F5FF'
+  },
+  7: {
+    label: '👑 DAY 7 · GRAND PRIZE JACKPOT 👑',
+    cardPal: ['#FFF8DC', '#FFD147', '#FF7B0F', '#A83200', '#FFFFCC'],
+    ribbonPal: ['#FF7B52', '#E02819', '#941008'],
+    stageTop: '#2E1654', stageBot: '#14082B', stageRim: '#FFE23B',
+    amountColor: '#FFFFFF'
+  }
+};
+
 const REWARDS_PALETTE = {
-  ModalShell:  ['#75F0FF', '#1E9FF5', '#0B63BD', '#063875', '#C7FAFF'],
-  Header:      ['#5CE6FF', '#1478EB', '#08429C', '#04245C', '#C2F8FF'],
-  CardClaimed: ['#F2FFF6', '#BDF7D0', '#6EE096', '#1B8A46', '#FFFFFF'],
-  CardReady:   ['#FFFDF0', '#FFE266', '#FFA619', '#B85800', '#FFFFFF'],
-  CardSky:     ['#F0FBFF', '#B5E8FF', '#58C4F5', '#0D6EB8', '#FFFFFF'],
-  CardPurple:  ['#FAF0FF', '#E2B8FF', '#AC62F7', '#5812B0', '#FFFFFF'],
-  CardGrand:   ['#FFF8DC', '#FFD44D', '#FF8819', '#AD3800', '#FFFFCC'],
-  BtnClaimed:  ['#88FF2E', '#2BD130', '#109424', '#096116', '#DCFF9E'],
-  BtnReady:    ['#FFF480', '#FFC72C', '#E69100', '#9E5800', '#FFFFCC'],
-  BtnLocked:   ['#C2DCF2', '#87B0D1', '#5B86AB', '#385A7A', '#EBF5FF'],
-  FooterCTA:   ['#88FF2E', '#2BD130', '#109424', '#096116', '#DCFF9E']
+  ModalShell: ['#75F0FF', '#1E9FF5', '#0B63BD', '#063875', '#C7FAFF'],
+  Header:     ['#5CE6FF', '#1478EB', '#08429C', '#04245C', '#C2F8FF'],
+  BtnClaimed: ['#88FF2E', '#2BD130', '#109424', '#096116', '#DCFF9E'],
+  BtnReady:   ['#FFF480', '#FFC72C', '#E69100', '#9E5800', '#FFFFCC'],
+  BtnLocked:  ['#C2DCF2', '#87B0D1', '#5B86AB', '#385A7A', '#EBF5FF'],
+  FooterCTA:  ['#88FF2E', '#2BD130', '#109424', '#096116', '#DCFF9E']
 };
 
 const loadedFonts = new Set();
@@ -89,7 +144,7 @@ async function styleTextNode(t, strokeHex = TR_OUTLINE, weight = 1.8, shadowY = 
   t.effects = shadowY > 0 ? [
     {
       type: 'DROP_SHADOW',
-      color: { ...rgb(TR_OUTLINE), a: 0.85 },
+      color: { ...rgb(TR_OUTLINE), a: 0.88 },
       offset: { x: 0, y: shadowY },
       radius: 0,
       visible: true,
@@ -99,7 +154,6 @@ async function styleTextNode(t, strokeHex = TR_OUTLINE, weight = 1.8, shadowY = 
   mutated.push(t.id);
 }
 
-// Helper for FRAME / COMPONENT nodes: injects 'Inner white rim' + 'Soft glossy cap'
 function ensureJellyLayers(n, pal, radius = 16, bottomLip = 6, strokeW = 2.5, withDropShadow = true) {
   const [top, mid, bottom, lip, edge] = pal;
   n.cornerRadius = radius;
@@ -178,7 +232,6 @@ function ensureJellyLayers(n, pal, radius = 16, bottomLip = 6, strokeW = 2.5, wi
   return { rim, gloss, inset };
 }
 
-// Helper for INSTANCE nodes (where insertChild is not allowed): uses 3D gradient + INNER_SHADOW bevels + DROP_SHADOW
 function styleInstanceJelly(inst, pal, radius = 14, bottomLip = 5, strokeW = 2.5) {
   const [top, mid, bottom, lip] = pal;
   inst.cornerRadius = radius;
@@ -200,6 +253,23 @@ function styleInstanceJelly(inst, pal, radius = 14, bottomLip = 5, strokeW = 2.5
 }
 
 const closeImg = CLOSE_ICON_B64 ? figma.createImage(figma.base64Decode(CLOSE_ICON_B64)) : null;
+const chestImg = CHEST_ICON_B64 ? figma.createImage(figma.base64Decode(CHEST_ICON_B64)) : null;
+
+// Also update the Store Header Close button & component so Store gets the vivid ruby Close button too!
+const storeComps = await figma.getNodeByIdAsync('28:26637');
+if (storeComps && closeImg) {
+  const closeIconComp = storeComps.findOne(n => n.type === 'COMPONENT' && n.name === 'TR/Store/Icon/Close');
+  if (closeIconComp) {
+    closeIconComp.fills = [{ type: 'IMAGE', scaleMode: 'FIT', imageHash: closeImg.hash }];
+  }
+  const storeHeader = storeComps.findOne(n => n.type === 'COMPONENT' && n.name === 'TR/Store/Header');
+  if (storeHeader) {
+    const storeCloseBtn = storeHeader.children.find(n => (n.type === 'INSTANCE' || n.type === 'FRAME') && n.name !== 'Icon / Shop' && n.x > 200);
+    if (storeCloseBtn) {
+      storeCloseBtn.fills = [{ type: 'IMAGE', scaleMode: 'FIT', imageHash: closeImg.hash }];
+    }
+  }
+}
 
 const rewardFrameIds = [
   '14:12507', // Rewards / Existing / 1380x640
@@ -228,7 +298,7 @@ for (const fid of rewardFrameIds) {
     ];
   }
 
-  // 2. Header ('DAILY REWARDS') + New 3D Toony Close Icon
+  // 2. Header ('DAILY REWARDS') + Vivid Ruby-Crimson 3D Toony Close Icon
   const header = f.findOne(n => n.name === 'Header');
   if (header) {
     header.paddingLeft = 14;
@@ -247,7 +317,7 @@ for (const fid of rewardFrameIds) {
       closeBtn.fills = [{ type: 'IMAGE', scaleMode: 'FIT', imageHash: closeImg.hash }];
       closeBtn.strokes = [];
       closeBtn.effects = [
-        { type: 'DROP_SHADOW', color: { ...rgb(TR_OUTLINE), a: 0.78 }, offset: { x: 0, y: 2 }, radius: 0, visible: true, blendMode: 'NORMAL' }
+        { type: 'DROP_SHADOW', color: { ...rgb(TR_OUTLINE), a: 0.85 }, offset: { x: 0, y: 2 }, radius: 0, visible: true, blendMode: 'NORMAL' }
       ];
       for (const ch of closeBtn.children) {
         ch.visible = false;
@@ -292,96 +362,206 @@ for (const fid of rewardFrameIds) {
     }
   }
 
-  // 4. Day 1 .. Day 7 Cards
+  const foundCoin = f.findOne(n => n.type === 'INSTANCE' && n.name === 'Coin');
+  const foundGem  = f.findOne(n => n.type === 'INSTANCE' && n.name === 'Gem');
+  const coinMaster = foundCoin ? foundCoin.clone() : null;
+  const gemMaster  = foundGem ? foundGem.clone() : null;
+
+  // 4. Day 1 .. Day 7 Cards with Rarity Progression & High-Contrast Dark Stage
   const dayCards = f.findAll(n => n.type === 'FRAME' && /^Day [1-7]$/i.test(n.name));
   for (const card of dayCards) {
     const dayNum = parseInt(card.name.replace(/[^0-9]/g, ''), 10) || 1;
-    let cardPal = REWARDS_PALETTE.CardSky;
-    if (dayNum <= 2) cardPal = REWARDS_PALETTE.CardClaimed;
-    else if (dayNum === 3) cardPal = REWARDS_PALETTE.CardReady;
-    else if (dayNum === 4) cardPal = REWARDS_PALETTE.CardSky;
-    else if (dayNum === 5 || dayNum === 6) cardPal = REWARDS_PALETTE.CardPurple;
-    else if (dayNum === 7) cardPal = REWARDS_PALETTE.CardGrand;
+    const theme = DAY_THEMES[dayNum] || DAY_THEMES[1];
 
     card.resize(card.width, targetCardH);
-    // Center-align card contents so icons, titles, and reward amounts look balanced & non-flat
     card.counterAxisAlignItems = 'CENTER';
     card.primaryAxisAlignItems = 'SPACE_BETWEEN';
-    card.paddingTop = 10;
-    card.paddingBottom = 12;
-    card.paddingLeft = 12;
-    card.paddingRight = 12;
+    card.paddingTop = 8;
+    card.paddingBottom = 11;
+    card.paddingLeft = 10;
+    card.paddingRight = 10;
     card.itemSpacing = 4;
 
-    ensureJellyLayers(card, cardPal, 18, 6.5, 2.5, true);
-    if (dayNum === 3 || dayNum === 7) {
-      card.strokeWeight = 3;
-      card.effects = [
-        { type: 'DROP_SHADOW', color: { ...rgb(TR_OUTLINE), a: 0.92 }, offset: { x: 0, y: 4 }, radius: 0, visible: true, blendMode: 'NORMAL' },
-        { type: 'DROP_SHADOW', color: { ...rgb('#FFB800'), a: 0.35 }, offset: { x: 0, y: 6 }, radius: 12, visible: true, blendMode: 'NORMAL' }
-      ];
+    ensureJellyLayers(card, theme.cardPal, 18, 6.5, dayNum === 3 || dayNum === 7 ? 3 : 2.5, true);
+
+    // 4A. Create or update a 3D Rarity Header Ribbon Pill ('DayHeaderRibbon') at the top of the card
+    let dayTxt = card.children.find(c => c.type === 'TEXT' && /^DAY /i.test(c.characters));
+    let ribbon = card.children.find(c => c.name === 'DayHeaderRibbon');
+    if (!ribbon) {
+      ribbon = figma.createFrame();
+      ribbon.name = 'DayHeaderRibbon';
+      ribbon.layoutMode = 'HORIZONTAL';
+      ribbon.primaryAxisAlignItems = 'CENTER';
+      ribbon.counterAxisAlignItems = 'CENTER';
+      const insertPos = dayTxt ? card.children.indexOf(dayTxt) : 2;
+      card.insertChild(insertPos, ribbon);
+      if (dayTxt) {
+        ribbon.appendChild(dayTxt);
+      }
+    }
+    const ribbonW = Math.max(120, card.width - 24);
+    ribbon.resize(ribbonW, 26);
+    ribbon.cornerRadius = 10;
+    ribbon.fills = linearGrad([
+      [0.00, theme.ribbonPal[0]],
+      [0.55, theme.ribbonPal[1]],
+      [1.00, theme.ribbonPal[2]]
+    ]);
+    ribbon.strokes = [{ type: 'SOLID', color: rgb(TR_OUTLINE) }];
+    ribbon.strokeWeight = 2;
+    ribbon.effects = [
+      { type: 'INNER_SHADOW', color: { r: 1, g: 1, b: 1, a: 0.55 }, offset: { x: 0, y: 2 }, radius: 0, visible: true, blendMode: 'NORMAL' },
+      { type: 'DROP_SHADOW', color: { ...rgb(TR_OUTLINE), a: 0.85 }, offset: { x: 0, y: 2 }, radius: 0, visible: true, blendMode: 'NORMAL' }
+    ];
+
+    const rTxt = ribbon.findOne(n => n.type === 'TEXT');
+    if (rTxt) {
+      await styleTextNode(rTxt, TR_OUTLINE, 1.8, 1.5, '#FFFFFF');
+      rTxt.fontName = { family: 'Fredoka One', style: 'Regular' };
+      rTxt.characters = theme.label;
+      rTxt.fontSize = dayNum === 7 ? 14 : 13;
+      rTxt.textAlignHorizontal = 'CENTER';
+      rTxt.resize(ribbonW - 12, 18);
     }
 
-    // Wrap or style the Coin/Gem icon inside a 3D Glossy Pedestal Pod ('RewardIconPod')
+    // 4B. High-Contrast Dark Midnight Stage ('RewardIconPod') with Progressive Rarity Icons!
     let pod = card.children.find(c => c.name === 'RewardIconPod');
     const rawIcon = card.children.find(c => c.type === 'INSTANCE' && (c.name === 'Coin' || c.name === 'Gem'));
-    const isDual = dayNum === 4 || dayNum === 7;
-    if (!pod && rawIcon) {
+    if (!pod) {
       pod = figma.createFrame();
       pod.name = 'RewardIconPod';
-      pod.layoutMode = 'HORIZONTAL';
-      pod.primaryAxisAlignItems = 'CENTER';
-      pod.counterAxisAlignItems = 'CENTER';
-      pod.itemSpacing = 6;
-      const rawIdx = card.children.indexOf(rawIcon);
-      card.insertChild(rawIdx, pod);
-      pod.appendChild(rawIcon);
-      // For Day 4 ('3,000 Coins + 10 Pearls') and Day 7 ('10,000 Coins + 100 Pearls'), add a Gem icon next to Coin!
-      if (isDual) {
-        const gemSample = f.findOne(n => n.type === 'INSTANCE' && n.name === 'Gem');
-        if (gemSample) {
-          const gemClone = gemSample.clone();
-          pod.appendChild(gemClone);
-        }
-      }
+      const ribIdx = card.children.indexOf(ribbon);
+      card.insertChild(ribIdx + 1, pod);
     }
-    if (pod) {
-      pod.resize(isDual ? 104 : 62, 54);
-      for (const ic of pod.children) {
-        if ('resize' in ic) ic.resize(40, 40);
-      }
-      pod.cornerRadius = 16;
-      pod.fills = linearGrad([
-        [0.00, '#FFFFFF'],
-        [0.65, dayNum === 3 || dayNum === 7 ? '#FFF3B8' : '#E3F6FF'],
-        [1.00, dayNum === 3 || dayNum === 7 ? '#FFDF75' : '#BCE8FA']
-      ]);
-      pod.strokes = [{ type: 'SOLID', color: rgb(TR_OUTLINE) }];
-      pod.strokeWeight = 2.2;
-      pod.effects = [
-        { type: 'INNER_SHADOW', color: { r: 1, g: 1, b: 1, a: 0.85 }, offset: { x: 0, y: 2 }, radius: 0, visible: true, blendMode: 'NORMAL' },
-        { type: 'INNER_SHADOW', color: { ...rgb(cardPal[2]), a: 0.55 }, offset: { x: 0, y: -3 }, radius: 0, visible: true, blendMode: 'NORMAL' },
-        { type: 'DROP_SHADOW', color: { ...rgb(TR_OUTLINE), a: 0.80 }, offset: { x: 0, y: 2 }, radius: 0, visible: true, blendMode: 'NORMAL' }
-      ];
-      mutated.push(pod.id);
+    if (rawIcon && rawIcon.parent === card) {
+      rawIcon.remove();
+    }
+    // Clear existing pod children so we can populate progressive rarity clusters cleanly
+    for (const ch of [...pod.children]) {
+      ch.remove();
     }
 
-    // Style Day header text ('DAY 1' .. 'DAY 7 GRAND PRIZE') and Reward amount text ('500 Coins', etc.)
+    pod.layoutMode = 'HORIZONTAL';
+    pod.primaryAxisAlignItems = 'CENTER';
+    pod.counterAxisAlignItems = 'CENTER';
+    pod.clipsContent = false;
+
+    const podW = dayNum === 7
+      ? Math.min(288, card.width - 36)
+      : (dayNum >= 4 ? Math.min(144, card.width - 32) : 88);
+    pod.resize(podW, 58);
+    pod.cornerRadius = 16;
+    pod.fills = linearGrad([
+      [0.00, theme.stageTop],
+      [1.00, theme.stageBot]
+    ]);
+    pod.strokes = [{ type: 'SOLID', color: rgb(TR_OUTLINE) }];
+    pod.strokeWeight = 2.4;
+    pod.effects = [
+      { type: 'INNER_SHADOW', color: { ...rgb(theme.stageRim), a: 0.75 }, offset: { x: 0, y: 2 }, radius: 0, visible: true, blendMode: 'NORMAL' },
+      { type: 'INNER_SHADOW', color: { ...rgb(theme.stageRim), a: 0.45 }, offset: { x: 0, y: -3 }, radius: 0, visible: true, blendMode: 'NORMAL' },
+      { type: 'DROP_SHADOW', color: { ...rgb(TR_OUTLINE), a: 0.88 }, offset: { x: 0, y: 2 }, radius: 0, visible: true, blendMode: 'NORMAL' }
+    ];
+
+    // Populate progressive icons per day!
+    if (dayNum === 1 && coinMaster) {
+      pod.itemSpacing = 0;
+      const c1 = coinMaster.clone();
+      c1.resize(40, 40);
+      pod.appendChild(c1);
+    } else if (dayNum === 2 && gemMaster) {
+      pod.itemSpacing = 0;
+      const g1 = gemMaster.clone();
+      g1.resize(42, 42);
+      pod.appendChild(g1);
+    } else if (dayNum === 3 && coinMaster) {
+      // Day 3 (Today): 2x Stacked Gold Coins!
+      pod.itemSpacing = -10;
+      const c1 = coinMaster.clone();
+      c1.resize(36, 36);
+      const c2 = coinMaster.clone();
+      c2.resize(44, 44);
+      pod.appendChild(c1);
+      pod.appendChild(c2);
+    } else if (dayNum === 4 && coinMaster && gemMaster) {
+      // Day 4 (Rare): 2x Coins + 1x Gem cluster!
+      pod.itemSpacing = -6;
+      const c1 = coinMaster.clone();
+      c1.resize(34, 34);
+      const c2 = coinMaster.clone();
+      c2.resize(42, 42);
+      const g1 = gemMaster.clone();
+      g1.resize(38, 38);
+      pod.appendChild(c1);
+      pod.appendChild(c2);
+      pod.appendChild(g1);
+    } else if (dayNum === 5 && coinMaster) {
+      // Day 5 (Epic): 3x Gold Coin Treasure Fan!
+      pod.itemSpacing = -8;
+      const c1 = coinMaster.clone();
+      c1.resize(34, 34);
+      const c2 = coinMaster.clone();
+      c2.resize(46, 46);
+      const c3 = coinMaster.clone();
+      c3.resize(34, 34);
+      pod.appendChild(c1);
+      pod.appendChild(c2);
+      pod.appendChild(c3);
+    } else if (dayNum === 6 && gemMaster) {
+      // Day 6 (Epic+): 3x Diamond Pearl Cluster!
+      pod.itemSpacing = -8;
+      const g1 = gemMaster.clone();
+      g1.resize(34, 34);
+      const g2 = gemMaster.clone();
+      g2.resize(46, 46);
+      const g3 = gemMaster.clone();
+      g3.resize(34, 34);
+      pod.appendChild(g1);
+      pod.appendChild(g2);
+      pod.appendChild(g3);
+    } else if (dayNum === 7) {
+      // Day 7 (Legendary Grand Prize): 2x Coins + Big Overflowing 3D Treasure Chest + 2x Gems!
+      pod.itemSpacing = 2;
+      if (coinMaster) {
+        const c1 = coinMaster.clone();
+        c1.resize(32, 32);
+        const c2 = coinMaster.clone();
+        c2.resize(42, 42);
+        pod.appendChild(c1);
+        pod.appendChild(c2);
+      }
+      if (chestImg) {
+        const chestBox = figma.createFrame();
+        chestBox.name = 'GrandPrizeChestArt';
+        chestBox.resize(68, 56);
+        chestBox.fills = [{ type: 'IMAGE', scaleMode: 'FIT', imageHash: chestImg.hash }];
+        chestBox.strokes = [];
+        pod.appendChild(chestBox);
+      }
+      if (gemMaster) {
+        const g1 = gemMaster.clone();
+        g1.resize(42, 42);
+        const g2 = gemMaster.clone();
+        g2.resize(32, 32);
+        pod.appendChild(g1);
+        pod.appendChild(g2);
+      }
+    }
+    mutated.push(pod.id);
+
+    // 4C. Style Reward Amount Text ('500 Coins', '10,000 Coins + 100 Pearls', etc.)
     const cardTexts = card.children.filter(c => c.type === 'TEXT');
     for (const tx of cardTexts) {
-      const isDayHeader = /^DAY /i.test(tx.characters);
-      const isPearlOnly = /Pearls/i.test(tx.characters) && !/Coins/i.test(tx.characters);
-      const fillHex = isDayHeader ? '#FFFFFF' : (isPearlOnly ? '#80F5FF' : '#FFE23B');
-      await styleTextNode(tx, TR_OUTLINE, isDayHeader ? 2.0 : 1.8, 2, fillHex);
+      await styleTextNode(tx, TR_OUTLINE, 2.0, 2, theme.amountColor);
       tx.fontName = { family: 'Fredoka One', style: 'Regular' };
-      tx.fontSize = isDayHeader ? (dayNum === 7 ? 16 : 15) : (dayNum === 7 ? 15 : 13);
+      tx.fontSize = dayNum === 7 ? 16 : 14;
       tx.textAlignHorizontal = 'CENTER';
     }
 
-    // Style the bottom status button inside the card ('HitTarget / ✓ CLAIMED', 'HitTarget / READY', 'HitTarget / LOCKED')
+    // 4D. Style Bottom Status Button ('✓ CLAIMED', 'CLAIM!', 'LOCKED')
     const actBtn = card.children.find(c => c.type === 'INSTANCE' && c.name.startsWith('HitTarget'));
     if (actBtn) {
-      actBtn.resize(actBtn.width, 38);
+      actBtn.resize(actBtn.width, 36);
       const btnPal = dayNum <= 2
         ? REWARDS_PALETTE.BtnClaimed
         : (dayNum === 3 ? REWARDS_PALETTE.BtnReady : REWARDS_PALETTE.BtnLocked);
@@ -394,7 +574,7 @@ for (const fid of rewardFrameIds) {
       if (btnTxt) {
         await styleTextNode(btnTxt, TR_OUTLINE, 1.8, 1.5, '#FFFFFF');
         btnTxt.fontName = { family: 'Fredoka One', style: 'Regular' };
-        btnTxt.fontSize = 14;
+        btnTxt.fontSize = 13;
         btnTxt.textAlignHorizontal = 'CENTER';
         if (dayNum <= 2) {
           btnTxt.characters = '✓ CLAIMED';
@@ -406,6 +586,9 @@ for (const fid of rewardFrameIds) {
       }
     }
   }
+
+  if (coinMaster) coinMaster.remove();
+  if (gemMaster) gemMaster.remove();
 
   // 5. Bottom Footer Button ('HitTarget / CLAIM TODAY\'S REWARD')
   const footer = f.findOne(n => n.name === 'ActionFooter');
@@ -428,6 +611,7 @@ for (const fid of rewardFrameIds) {
   }
 }
 
+await new Promise(r => setTimeout(r, 350));
 const targetFrame = await figma.getNodeByIdAsync('14:12507');
 let previewBase64 = null;
 if (targetFrame) {
