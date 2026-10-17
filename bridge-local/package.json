@@ -1,0 +1,14 @@
+{
+  "name": "figtoblox-bridge-local",
+  "version": "1.0.0",
+  "description": "Local Bridge Server (localhost:8790) for FigtoBlox — Live Sync & Roblox Open Cloud Asset Uploader",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/akashakthi/FigtoBlox/schema/blueprint.schema.json",
+  "title": "FigtoBlox Blueprint Schema",
+  "description": "Versioned intermediate JSON contract between the FigtoBlox Figma Exporter, Local Bridge, and Roblox Studio Importer.",
+  "type": "object",
+  "required": ["format", "canvas", "root"],
+  "properties": {
+    "format": {
+      "type": "string",
+      "enum": ["figtoblox-blueprint", "framewisp-blueprint"]
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "default": 1
+    },
+    "rev": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "exporter": {
+      "type": "string"
+    },
+    "code": {
+      "type": "string"
+    },
+    "transferId": {
+      "type": "string"
+    },
+    "seq": {
+      "type": "integer"
+    },
+    "canvas": {
+      "type": "object",
+      "required": ["w", "h"],
+      "properties": {
+        "w": { "type": "number", " exclusiveMinimum": 0 },
+        "h": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "screen": {
+      "type": "object",
+      "properties": {
+        "w": { "type": "number" },
+        "h": { "type": "number" }
+      }
+    },
+    "place": {
+      "type": "object",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "severity": { "type": "string", "enum": ["info", "warning", "error"] },
+          "nodeId": { "type": "string" },
+          "detail": { "type": "string" }
+        }
+      }
+    },
+    "root": {
+      "$ref": "#/$defs/node"
+    }
+  },
+  "$defs": {
+    "rgb": {
+      "type": "array",
+      "items": { "type": "number", "minimum": 0, "maximum": 255 },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "modifier": {
+      "type": "object",
+      "required": ["className", "properties"],
+      "properties": {
+        "className": {
+          "type": "string",
+          "enum": [
+            "UICorner",
+            "UIStroke",
+            "UIGradient",
+            "UIAspectRatioConstraint",
+            "UIGridLayout",
+            "UIListLayout",
+            "UIPadding",
+            "UIShadow"
+          ]
+        },
+        "properties": { "type": "object" },
+        "modifiers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/modifier" }
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["name", "className"],
+      "properties": {
+        "name": { "type": "string" },
+        "className": {
+          "type": "string",
+          "enum": [
+            "Frame",
+            "ScrollingFrame",
+            "CanvasGroup",
+            "TextLabel",
+            "TextButton",
+            "TextBox",
+            "ImageLabel",
+            "ImageButton",
+            "ViewportFrame"
+          ]
+        },
+        "properties": {
+          "type": "object",
+          "properties": {
+            "Size": {
+              "type": "object",
+              "required": ["w", "h"],
+              "properties": {
+                "w": { "type": "number" },
+                "h": { "type": "number" }
+              }
+            },
+            "Position": {
+              "type": "object",
+              "required": ["x", "y"],
+              "properties": {
+                "x": { "type": "number" },
+                "y": { "type": "number" }
+              }
+            },
+            "AnchorPoint": {
+              "type": "array",
+              "items": { "type": "number" },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "Rotation": { "type": "number" },
+            "ZIndex": { "type": "integer" },
+            "LayoutOrder": { "type": "integer" },
+            "Visible": { "type": "boolean" },
+            "BackgroundColor3": { "$ref": "#/$defs/rgb" },
+            "BackgroundTransparency": { "type": "number" },
+            "ClipsDescendants": { "type": "boolean" },
+            "GroupTransparency": { "type": "number" },
+            "Text": { "type": "string" },
+            "PlaceholderText": { "type": "string" },
+            "PlaceholderColor3": { "$ref": "#/$defs/rgb" },
+            "RichText": { "type": "boolean" },
+            "TextColor3": { "$ref": "#/$defs/rgb" },
+            "TextTransparency": { "type": "number" },
+            "TextSize": { "type": "number" },
+            "TextScaled": { "type": "boolean" },
+            "TextWrapped": { "type": "boolean" },
+            "LineHeight": { "type": "number" },
+            "TextXAlignment": { "type": "string", "enum": ["Left", "Center", "Right"] },
+            "TextYAlignment": { "type": "string", "enum": ["Top", "Center", "Bottom"] },
+            "FontFace": {
+              "type": "object",
+              "properties": {
+                "asset": { "type": "string" },
+                "weight": { "type": "string" },
+                "style": { "type": "string" }
+              }
+            },
+            "Image": { "type": "string" },
+            "ImageColor3": { "$ref": "#/$defs/rgb" },
+            "ImageTransparency": { "type": "number" },
+            "ScaleType": { "type": "string", "enum": ["Stretch", "Slice", "Tile", "Fit", "Crop"] }
+          }
+        },
+        "attributes": {
+          "type": "object"
+        },
+        "modifiers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/modifier" }
+        },
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/node" }
+        }
+      }
+    }
+  }
+}

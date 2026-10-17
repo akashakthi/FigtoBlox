@@ -92,38 +92,33 @@ Copy-Item .env.example .env
 
 ## 4. Cara Pasang & Pakai
 
-### A. Menjalankan Local Bridge Server
-Local Bridge menghubungkan Figma Desktop langsung ke Roblox Studio lewat `http://localhost:8790`.
+### A. Menjalankan Local Bridge Server (`localhost:8790`)
+Local Bridge menghubungkan Figma Desktop langsung ke Roblox Studio tanpa perlu internet/server pihak ketiga (menggunakan Node.js bawaan tanpa dependency eksternal):
 
-```powershell
-cd bridge-local
-npm install
-npm run start
-```
-- Server akan berjalan di `http://localhost:8790`.
-- Biarkan terminal ini terbuka selama kamu melakukan *Live Sync* dari Figma ke Roblox Studio.
+- **Cara Cepat (Klik 2x):** Jalankan file [`start-bridge.bat`](./start-bridge.bat) di root folder ini.
+- **Atau via Terminal:**
+  ```powershell
+  node bridge-local/server.mjs
+  ```
+- Server akan aktif di `http://localhost:8790` dan sudah memuat contoh kode siap pakai: **`SHOP01`**.
 
 ### B. Memasang Plugin di Figma Desktop
-Tidak perlu login akun developer khusus atau *publish* ke Figma Community:
-1. Build plugin Figma terlebih dahulu:
-   ```powershell
-   cd figma-plugin
-   npm install
-   npm run build
-   ```
-2. Buka aplikasi **Figma Desktop**.
-3. Buka file desain kamu, lalu klik menu **Plugins** → **Development** → **Import plugin from manifest...**
-4. Pilih file `figma-plugin/manifest.json` dari folder project ini.
-5. Untuk menjalankan plugin: klik kanan di kanvas → **Plugins** → **Development** → **FigtoBlox**.
+File hasil build (`figma-plugin/dist/code.js`) **sudah disertakan langsung di repository**, sehingga tidak wajib menjalankan `npm install`:
+1. Buka aplikasi **Figma Desktop**.
+2. Buka file desain kamu, lalu klik menu **Plugins** → **Development** → **Import plugin from manifest...**
+3. Pilih file [`figma-plugin/manifest.json`](./figma-plugin/manifest.json) dari folder project ini.
+4. Untuk menjalankan plugin: klik kanan di kanvas → **Plugins** → **Development** → **FigtoBlox — Roblox UI Bridge**.
+5. *(Opsional)* Jika kamu mengedit [`figma-plugin/src/code.js`](./figma-plugin/src/code.js), jalankan `node figma-plugin/build.mjs` untuk memperbarui `dist/code.js`.
 
 ### C. Memasang Plugin di Roblox Studio
-1. Build file `.rbxm` plugin Studio (menggunakan Rojo) atau salin langsung ke folder Plugins lokal Studio:
-   ```powershell
-   # Build ke folder Plugins Roblox Studio secara otomatis:
-   rojo build studio-plugin/default.project.json -o "$env:LOCALAPPDATA\Roblox\Plugins\FigtoBlox.rbxm"
-   ```
-2. Buka **Roblox Studio** → buka tab **Plugins**, lalu klik tombol **FigtoBlox** di toolbar.
-3. Saat pertama kali melakukan koneksi ke `localhost:8790`, Roblox Studio akan meminta izin akses HTTP untuk domain `localhost` — klik **Allow**.
+File plugin siap pakai ([`dist/FigtoBlox.rbxm`](./dist/FigtoBlox.rbxm)) **sudah disertakan di repository** (dan di PC ini sudah otomatis terpasang di `%LOCALAPPDATA%\Roblox\Plugins\FigtoBlox.rbxm`):
+- **Cara Cepat di PC Baru:** Jalankan script installer:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\install-studio-plugin.ps1
+  ```
+- **Atau Salin Manual:** Copy file [`dist/FigtoBlox.rbxm`](./dist/FigtoBlox.rbxm) ke folder `%LOCALAPPDATA%\Roblox\Plugins\`.
+- Buka **Roblox Studio** → buka tab **Plugins** → klik tombol **FigtoBlox** atau **UI Tools**.
+- Saat pertama kali terhubung ke `localhost:8790`, Studio akan meminta izin HTTP untuk `localhost` — klik **Allow**.
 
 ### D. Konfigurasi Roblox Open Cloud API Key (Auto-Upload Gambar)
 Jika kamu ingin gambar/vektor dari Figma otomatis di-upload ke akun/grup Roblox kamu tanpa lewat Asset Manager manual:

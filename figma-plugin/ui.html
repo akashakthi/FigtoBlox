@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>FigtoBlox — Roblox UI Bridge</title>
+  <style>
+    :root {
+      --bg: #16161b;
+      --surface: #202028;
+      --field: #282833;
+      --stroke: #393948;
+      --accent: #7054b7;
+      --accent-hover: #8365cf;
+      --lilac: #c4b5e5;
+      --text: #ededf2;
+      --dim: #9e9eae;
+      --ok: #81c19c;
+      --warn: #f0b965;
+      --err: #ee919a;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .header {
+      padding: 12px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--stroke);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 3px 7px;
+      border-radius: 99px;
+      background: var(--field);
+      border: 1px solid var(--stroke);
+      color: var(--dim);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--dim);
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.err { background: var(--err); }
+
+    .summary-bar {
+      padding: 10px 14px;
+      background: #1b1b22;
+      border-bottom: 1px solid var(--stroke);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sel-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sel-title {
+      font-weight: 600;
+      font-size: 12.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stats-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--field);
+      color: var(--dim);
+    }
+    .chip strong { color: var(--text); }
+
+    .tabs {
+      display: flex;
+      background: var(--surface);
+      border-bottom: 1px solid var(--stroke);
+      padding: 0 10px;
+    }
+    .tab {
+      padding: 9px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--dim);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      user-select: none;
+    }
+    .tab.active {
+      color: var(--lilac);
+      border-bottom-color: var(--accent);
+    }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+    }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .tree-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 6px;
+      margin-bottom: 3px;
+      background: var(--surface);
+      border: 1px solid transparent;
+    }
+    .tree-item:hover {
+      border-color: var(--stroke);
+    }
+    .tree-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      flex: 1;
+    }
+    .class-pill {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: var(--field);
+      color: var(--lilac);
+      flex-shrink: 0;
+    }
+    .node-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 11.5px;
+    }
+    select.override-sel {
+      background: var(--field);
+      color: var(--text);
+      border: 1px solid var(--stroke);
+      border-radius: 4px;
+      font-size: 10px;
+      padding: 2px 4px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--stroke);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--dim);
+      margin-bottom: 8px;
+    }
+    .field-group {
+      margin-bottom: 8px;
+    }
+    .field-group label {
+      display: block;
+      font-size: 11px;
+      color: var(--dim);
+      margin-bottom: 4px;
+    }
+    .field-group input, .field-group select {
+      width: 100%;
+      background: var(--field);
+      border: 1px solid var(--stroke);
+      color: var(--text);
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+    }
+    .warn-item {
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: rgba(240, 185, 101, 0.1);
+      border: 1px solid rgba(240, 185, 101, 0.3);
+      color: var(--warn);
+      font-size: 11px;
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+
+    .footer {
+      padding: 10px 14px;
+      background: var(--surface);
+      border-top: 1px solid var(--stroke);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 7px;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--field);
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--stroke); }
+    button.primary {
+      flex: 1;
+      background: var(--accent);
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .status-line {
+      font-size: 11px;
+      color: var(--dim);
+      line-height: 1.35;
+      min-height: 16px;
+    }
+    .code-box {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: #1b1b22;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+    }
+    .code-box strong {
+      font-family: monospace;
+      font-size: 14px;
+      color: var(--lilac);
+      letter-spacing: 1px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <span>⚡ FigtoBlox</span>
+    </div>
+    <div class="badge" id="bridgeBadge" title="Status koneksi ke http://localhost:8790">
+      <span class="dot" id="bridgeDot"></span>
+      <span id="bridgeText">Checking localhost:8790…</span>
+    </div>
+  </div>
+
+  <div class="summary-bar">
+    <div class="sel-row">
+      <div class="sel-title" id="selTitle">Pilih Frame di Figma…</div>
+      <select id="modeSelect" style="background:var(--field);color:var(--text);border:1px solid var(--stroke);border-radius:5px;padding:3px 6px;font-size:11px;">
+        <option value="hybrid">Mode: Campuran (Rekomendasi)</option>
+        <option value="editable">Mode: Utamakan Native</option>
+        <option value="visual">Mode: Visual / Raster</option>
+      </select>
+    </div>
+    <div class="stats-chips">
+      <span class="chip">Ukuran: <strong id="statSize">-</strong></span>
+      <span class="chip">Instances: <strong id="statNodes">0</strong></span>
+      <span class="chip">Gambar PNG: <strong id="statImages">0</strong></span>
+      <span class="chip">Warnings: <strong id="statWarnings">0</strong></span>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="tree">Structure Tree</div>
+    <div class="tab" data-tab="diag">Diagnostics & Tags</div>
+    <div class="tab" data-tab="settings">Open Cloud & Studio</div>
+  </div>
+
+  <div class="content">
+    <!-- TAB 1: STRUCTURE TREE -->
+    <div class="pane active" id="pane-tree">
+      <div id="treeContainer" style="color:var(--dim);font-size:11.5px;">
+        Klik salah satu Frame di kanvas Figma untuk melihat hierarki calon Instance Roblox.
+      </div>
+    </div>
+
+    <!-- TAB 2: DIAGNOSTICS & TAG CHEATSHEET -->
+    <div class="pane" id="pane-diag">
+      <div class="card">
+        <div class="card-title">Conversion Diagnostics</div>
+        <div id="diagContainer" style="color:var(--dim);font-size:11px;">
+          Tidak ada masalah konversi.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Tag Nama Layer yang Didukung</div>
+        <div style="font-size:11px;color:var(--dim);line-height:1.6;">
+          • <code>_button</code> → TextButton / ImageButton interaktif<br/>
+          • <code>_panel</code> → Panel modal yang bisa dibuka/ditutup<br/>
+          • <code>_open:NamaPanel</code> → Tombol pembuka panel<br/>
+          • <code>_close</code> → Tombol penutup panel induk<br/>
+          • <code>_tab</code> → Tombol tab navigasi<br/>
+          • <code>_scroll</code> → ScrollingFrame otomatis<br/>
+          • <code>_grid</code> / <code>_list</code> → UIGridLayout / UIListLayout<br/>
+          • <code>_textbox</code> → Input TextBox dengan Placeholder<br/>
+          • <code>_bind:Player.Coins</code> → Data binding otomatis<br/>
+          • <code>_bake</code> / <code>_img</code> → Raster layer menjadi 1 PNG utuh
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: OPEN CLOUD & STUDIO CAPTURE -->
+    <div class="pane" id="pane-settings">
+      <div class="card">
+        <div class="card-title">Roblox Open Cloud (Auto-Upload Gambar)</div>
+        <div class="field-group">
+          <label>Tipe Pemilik Asset (Creator Type)</label>
+          <select id="cfgCreatorType">
+            <option value="User">User (Akun Pribadi)</option>
+            <option value="Group">Group (Grup Roblox)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label>Roblox User ID atau Group ID</label>
+          <input type="text" id="cfgCreatorId" placeholder="Contoh: 123456789" />
+        </div>
+        <div class="field-group">
+          <label>Open Cloud API Key (Scope: assets:read, assets:write)</label>
+          <input type="password" id="cfgApiKey" placeholder="Biarkan kosong jika sudah diatur di .env" />
+        </div>
+        <button id="btnSaveConfig" style="width:100%;background:var(--accent);">Simpan ke Local Bridge (.env)</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Roblox Studio → Figma</div>
+        <p style="font-size:11px;color:var(--dim);margin-bottom:8px;line-height:1.4;">
+          Jika kamu menekan <b>"Send selection to Figma"</b> di plugin Roblox Studio, klik tombol di bawah untuk membangunnya di halaman Figma saat ini:
+        </p>
+        <button id="btnPullStudio" style="width:100%;">📥 Ambil & Bangun UI dari Roblox Studio</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="code-box" id="codeBox">
+      <span>Kode Impor Studio: <strong id="exportCodeText">SHOP01</strong></span>
+      <span id="liveRevText" style="color:var(--ok);font-size:11px;">Terkirim ke Live Sync!</span>
+    </div>
+    <div class="btn-row">
+      <button class="primary" id="btnSendLive">⚡ Send to Roblox Studio</button>
+      <button id="btnCopyJson" title="Salin JSON Blueprint ke Clipboard (Mode Manual tanpa Bridge)">📋 Copy JSON</button>
+    </div>
+    <div class="status-line" id="statusLine">Siap mengekspor desain.</div>
+  </div>
+
+  <script>
+    const BRIDGE_URL = "http://localhost:8790";
+    let currentBlueprint = null;
+    let bridgeOnline = false;
+
+    const bridgeDot = document.getElementById("bridgeDot");
+    const bridgeText = document.getElementById("bridgeText");
+    const selTitle = document.getElementById("selTitle");
+    const statSize = document.getElementById("statSize");
+    const statNodes = document.getElementById("statNodes");
+    const statImages = document.getElementById("statImages");
+    const statWarnings = document.getElementById("statWarnings");
+    const treeContainer = document.getElementById("treeContainer");
+    const diagContainer = document.getElementById("diagContainer");
+    const statusLine = document.getElementById("statusLine");
+    const modeSelect = document.getElementById("modeSelect");
+    const codeBox = document.getElementById("codeBox");
+    const exportCodeText = document.getElementById("exportCodeText");
+    const liveRevText = document.getElementById("liveRevText");
+
+    function setStatus(text, color = "var(--dim)") {
+      statusLine.style.color = color;
+      statusLine.textContent = text;
+    }
+
+    // Tab switching
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".pane").forEach((p) => p.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById("pane-" + tab.dataset.tab).classList.add("active");
+      });
+    });
+
+    modeSelect.addEventListener("change", () => {
+      parent.postMessage({ pluginMessage: { type: "REFRESH_PREVIEW", mode: modeSelect.value } }, "*");
+    });
+
+    // Check Local Bridge health periodically
+    async function checkBridgeStatus() {
+      try {
+        const res = await fetch(`${BRIDGE_URL}/api/status`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        bridgeOnline = true;
+        bridgeDot.className = "dot ok";
+        const studioText = data.activeStudioCount > 0 ? `Studio Live (${data.activeStudioCount})` : "Bridge Ready";
+        const cloudText = data.openCloudConfigured ? "☁️ Auto-IMG" : "📁 Local-IMG";
+        bridgeText.textContent = `${studioText} · ${cloudText}`;
+
+        if (data.creatorId && !document.getElementById("cfgCreatorId").value) {
+          document.getElementById("cfgCreatorId").value = data.creatorId;
+        }
+        if (data.creatorType) {
+          document.getElementById("cfgCreatorType").value = data.creatorType;
+        }
+      } catch {
+        bridgeOnline = false;
+        bridgeDot.className = "dot warn";
+        bridgeText.textContent = "Bridge Offline (Mode JSON Manual)";
+      }
+    }
+    checkBridgeStatus();
+    setInterval(checkBridgeStatus, 3500);
+
+    // Render hierarchy tree
+    function renderTree(rootNode) {
+      treeContainer.innerHTML = "";
+      if (!rootNode) {
+        treeContainer.textContent = "Pilih sebuah Frame di Figma.";
+        return;
+      }
+
+      function walk(node, depth) {
+        const row = document.createElement("div");
+        row.className = "tree-item";
+        row.style.paddingLeft = `${8 + depth * 14}px`;
+
+        const left = document.createElement("div");
+        left.className = "tree-left";
+        const nodeId = node.attributes?.FigmaNodeId;
+        if (nodeId) {
+          left.addEventListener("click", () => {
+            parent.postMessage({ pluginMessage: { type: "SELECT_NODE", nodeId } }, "*");
+          });
+        }
+
+        const pill = document.createElement("span");
+        pill.className = "class-pill";
+        pill.textContent = node.className;
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "node-name";
+        nameSpan.textContent = node.name;
+
+        left.appendChild(pill);
+        left.appendChild(nameSpan);
+        row.appendChild(left);
+
+        if (nodeId && depth > 0) {
+          const sel = document.createElement("select");
+          sel.className = "override-sel";
+          [
+            ["auto", "Auto"],
+            ["button", "Button"],
+            ["image", "Bake PNG"],
+            ["scroll", "Scroll"],
+            ["textbox", "TextBox"],
+          ].forEach(([val, label]) => {
+            const opt = document.createElement("option");
+            opt.value = val;
+            opt.textContent = label;
+            sel.appendChild(opt);
+          });
+          sel.addEventListener("change", () => {
+            parent.postMessage(
+              {
+                pluginMessage: {
+                  type: "SET_LAYER_OVERRIDE",
+                  nodeId,
+                  override: sel.value,
+                  mode: modeSelect.value,
+                },
+              },
+              "*"
+            );
+          });
+          row.appendChild(sel);
+        }
+
+        treeContainer.appendChild(row);
+        if (Array.isArray(node.children)) {
+          node.children.forEach((ch) => walk(ch, depth + 1));
+        }
+      }
+
+      walk(rootNode, 0);
+    }
+
+    function renderDiagnostics(warnings) {
+      diagContainer.innerHTML = "";
+      if (!Array.isArray(warnings) || warnings.length === 0) {
+        diagContainer.innerHTML = `<div style="color:var(--ok);">✓ Semua font dan properti siap dikonversi tanpa masalah.</div>`;
+        return;
+      }
+      warnings.forEach((w) => {
+        const div = document.createElement("div");
+        div.className = "warn-item";
+        div.textContent = `[${w.code}] ${w.detail}`;
+        diagContainer.appendChild(div);
+      });
+    }
+
+    // Buttons
+    document.getElementById("btnSendLive").addEventListener("click", () => {
+      setStatus("Mengekspor layer & merender gambar PNG dari Figma…", "var(--lilac)");
+      parent.postMessage(
+        {
+          pluginMessage: {
+            type: "EXPORT_FOR_BRIDGE",
+            mode: modeSelect.value,
+            exportScale: 2,
+          },
+        },
+        "*"
+      );
+    });
+
+    document.getElementById("btnCopyJson").addEventListener("click", () => {
+      parent.postMessage(
+        {
+          pluginMessage: {
+            type: "EXPORT_FOR_JSON",
+            mode: modeSelect.value,
+          },
+        },
+        "*"
+      );
+    });
+
+    document.getElementById("btnSaveConfig").addEventListener("click", async () => {
+      const creatorType = document.getElementById("cfgCreatorType").value;
+      const creatorId = document.getElementById("cfgCreatorId").value.trim();
+      const apiKey = document.getElementById("cfgApiKey").value.trim();
+      try {
+        const res = await fetch(`${BRIDGE_URL}/api/config`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ creatorType, creatorId, apiKey }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          document.getElementById("cfgApiKey").value = "";
+          setStatus("✓ Konfigurasi Open Cloud berhasil disimpan ke .env di Local Bridge!", "var(--ok)");
+          checkBridgeStatus();
+        } else {
+          setStatus("Gagal menyimpan konfigurasi: " + (data.error || "Unknown"), "var(--err)");
+        }
+      } catch (err) {
+        setStatus("Local Bridge belum berjalan di localhost:8790. Jalankan `npm start` di bridge-local.", "var(--err)");
+      }
+    });
+
+    document.getElementById("btnPullStudio").addEventListener("click", async () => {
+      try {
+        setStatus("Mengambil data UI dari Local Bridge…");
+        const res = await fetch(`${BRIDGE_URL}/api/studio-capture`);
+        const data = await res.json();
+        if (!data.hasCapture || !data.capture) {
+          setStatus("Belum ada kiriman dari Studio. Di Studio, pilih ScreenGui/Frame lalu klik 'Send selection to Figma'.", "var(--warn)");
+          return;
+        }
+        setStatus(`Membangun '${data.name}' di kanvas Figma…`, "var(--lilac)");
+        parent.postMessage(
+          {
+            pluginMessage: {
+              type: "BUILD_STUDIO_CAPTURE",
+              capture: data.capture,
+              seq: data.seq,
+            },
+          },
+          "*"
+        );
+      } catch (err) {
+        setStatus("Gagal menghubungi Local Bridge di localhost:8790.", "var(--err)");
+      }
+    });
+
+    function copyTextToClipboard(str) {
+      const ta = document.createElement("textarea");
+      ta.value = str;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+
+    // Receive messages from Figma sandbox
+    window.onmessage = async (event) => {
+      const msg = event.data?.pluginMessage;
+      if (!msg) return;
+
+      if (msg.type === "SELECTION_PREVIEW") {
+        if (!msg.ok) {
+          selTitle.textContent = "Belum ada Frame dipilih";
+          statSize.textContent = "-";
+          statNodes.textContent = "0";
+          statImages.textContent = "0";
+          statWarnings.textContent = "0";
+          treeContainer.textContent = msg.error;
+          return;
+        }
+        currentBlueprint = msg.blueprint;
+        selTitle.textContent = msg.stats.rootName;
+        statSize.textContent = `${msg.stats.canvasW}×${msg.stats.canvasH}`;
+        statNodes.textContent = String(msg.stats.totalNodes);
+        statImages.textContent = String(msg.stats.imageCount);
+        statWarnings.textContent = String(msg.stats.warningCount);
+        renderTree(msg.blueprint.root);
+        renderDiagnostics(msg.blueprint.warnings);
+      } else if (msg.type === "JSON_PAYLOAD_READY") {
+        if (!msg.ok) {
+          setStatus(msg.error, "var(--err)");
+          return;
+        }
+        const jsonStr = JSON.stringify(msg.blueprint, null, 2);
+        copyTextToClipboard(jsonStr);
+        setStatus("✓ Blueprint JSON disalin ke Clipboard! Paste di tab JSON pada plugin Roblox Studio.", "var(--ok)");
+      } else if (msg.type === "BRIDGE_PAYLOAD_READY") {
+        if (!msg.ok) {
+          setStatus(msg.error, "var(--err)");
+          return;
+        }
+        try {
+          const imgCount = Object.keys(msg.images || {}).length;
+          setStatus(
+            imgCount > 0
+              ? `Mengirim Blueprint + ${imgCount} gambar ke Local Bridge (localhost:8790)…`
+              : "Mengirim Blueprint ke Local Bridge (localhost:8790)…",
+            "var(--lilac)"
+          );
+          const res = await fetch(`${BRIDGE_URL}/api/export`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              live: true,
+              uploadImages: true,
+              blueprint: msg.blueprint,
+              images: msg.images,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            setStatus("Gagal kirim ke Local Bridge: " + (data.error || res.status), "var(--err)");
+            return;
+          }
+          codeBox.style.display = "flex";
+          exportCodeText.textContent = data.code;
+          liveRevText.textContent = `Rev #${data.rev} · Siap di Studio!`;
+          renderDiagnostics(data.blueprint?.warnings || []);
+          setStatus(
+            `✓ Terkirim! Kode: ${data.code} (Rev ${data.rev}). Jika Live Sync aktif di Studio, UI otomatis ter-update.`,
+            "var(--ok)"
+          );
+          checkBridgeStatus();
+        } catch (err) {
+          const jsonStr = JSON.stringify(msg.blueprint, null, 2);
+          copyTextToClipboard(jsonStr);
+          setStatus(
+            "Local Bridge belum menyala — Blueprint JSON otomatis disalin ke Clipboard untuk di-paste manual di Studio!",
+            "var(--warn)"
+          );
+        }
+      } else if (msg.type === "STUDIO_CAPTURE_BUILT") {
+        if (msg.ok) {
+          setStatus("✓ UI dari Roblox Studio berhasil dibangun di kanvas Figma!", "var(--ok)");
+        } else {
+          setStatus("Gagal membangun capture Studio: " + msg.error, "var(--err)");
+        }
+      }
+    };
+
+    parent.postMessage({ pluginMessage: { type: "INIT", mode: "hybrid" } }, "*");
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "figtoblox-figma-plugin",
+  "version": "1.0.0",
+  "description": "FigtoBlox Figma Exporter Plugin for Roblox Studio",
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}

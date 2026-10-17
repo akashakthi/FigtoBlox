@@ -1,0 +1,179 @@
+{
+  "format": "framewisp-blueprint",
+  "schemaVersion": 1,
+  "rev": 1,
+  "exporter": "figtoblox-1.0.0",
+  "code": "SHOP01",
+  "canvas": { "w": 640, "h": 440 },
+  "screen": { "w": 1920, "h": 1080 },
+  "place": { "x": 960, "y": 540 },
+  "warnings": [],
+  "root": {
+    "name": "ShopModal",
+    "className": "Frame",
+    "properties": {
+      "Size": { "w": 640, "h": 440 },
+      "Position": { "x": 640, "y": 320 },
+      "BackgroundColor3": [24, 25, 34],
+      "BackgroundTransparency": 0,
+      "Visible": true,
+      "ZIndex": 1
+    },
+    "attributes": {
+      "FigmaNodeId": "1:100",
+      "FigmaAction": "panel"
+    },
+    "modifiers": [
+      {
+        "className": "UICorner",
+        "properties": {
+          "CornerRadius": { "scale": 0, "offset": 18 }
+        }
+      },
+      {
+        "className": "UIStroke",
+        "properties": {
+          "Color3": [112, 84, 183],
+          "Thickness": 2,
+          "Transparency": 0.25,
+          "FigmaStrokeW": 2
+        }
+      }
+    ],
+    "children": [
+      {
+        "name": "HeaderBar",
+        "className": "Frame",
+        "properties": {
+          "Size": { "w": 600, "h": 56 },
+          "Position": { "x": 20, "y": 16 },
+          "BackgroundColor3": [36, 38, 52],
+          "BackgroundTransparency": 0,
+          "ZIndex": 2
+        },
+        "attributes": {
+          "FigmaNodeId": "1:101"
+        },
+        "modifiers": [
+          {
+            "className": "UICorner",
+            "properties": {
+              "CornerRadius": { "scale": 0, "offset": 12 }
+            }
+          }
+        ],
+        "children": [
+          {
+            "name": "TitleLabel",
+            "className": "TextLabel",
+            "properties": {
+              "Size": { "w": 320, "h": 36 },
+              "Position": { "x": 20, "y": 10 },
+              "BackgroundTransparency": 1,
+              "Text": "TURTLE SHOP",
+              "TextColor3": [245, 245, 255],
+              "TextSize": 24,
+              "TextXAlignment": "Left",
+              "TextYAlignment": "Center",
+              "FontFace": {
+                "asset": "rbxasset://fonts/families/FredokaOne.json",
+                "weight": "Bold",
+                "style": "Normal"
+              },
+              "ZIndex": 3
+            },
+            "attributes": {
+              "FigmaNodeId": "1:102",
+              "FigmaFontSize": 24,
+              "FigmaTextW": 168
+            }
+          },
+          {
+            "name": "CloseBtn",
+            "className": "TextButton",
+            "properties": {
+              "Size": { "w": 38, "h": 38 },
+              "Position": { "x": 550, "y": 9 },
+              "BackgroundColor3": [228, 78, 98],
+              "BackgroundTransparency": 0,
+              "AutoButtonColor": false,
+              "Text": "X",
+              "TextColor3": [255, 255, 255],
+              "TextSize": 18,
+              "TextXAlignment": "Center",
+              "TextYAlignment": "Center",
+              "FontFace": {
+                "asset": "rbxasset://fonts/families/GothamSSm.json",
+                "weight": "Bold",
+                "style": "Normal"
+              },
+              "ZIndex": 3
+            },
+            "attributes": {
+              "FigmaNodeId": "1:103",
+              "FigmaAction": "close",
+              "FigmaFontSize": 18
+            },
+            "modifiers": [
+              {
+                "className": "UICorner",
+                "properties": {
+                  "CornerRadius": { "scale": 0, "offset": 10 }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "BuyPackBtn",
+        "className": "TextButton",
+        "properties": {
+          "Size": { "w": 240, "h": 54 },
+          "Position": { "x": 200, "y": 356 },
+          "BackgroundColor3": [112, 84, 183],
+          "BackgroundTransparency": 0,
+          "AutoButtonColor": false,
+          "Text": "BUY STARTER PACK",
+          "TextColor3": [255, 255, 255],
+          "TextSize": 18,
+          "TextXAlignment": "Center",
+          "TextYAlignment": "Center",
+          "FontFace": {
+            "asset": "rbxasset://fonts/families/Montserrat.json",
+            "weight": "Bold",
+            "style": "Normal"
+          },
+          "ZIndex": 2
+        },
+        "attributes": {
+          "FigmaNodeId": "1:104",
+          "FigmaFontSize": 18,
+          "FigmaTextW": 182
+        },
+        "modifiers": [
+          {
+            "className": "UICorner",
+            "properties": {
+              "CornerRadius": { "scale": 0, "offset": 12 }
+            }
+          },
+          {
+            "className": "UIGradient",
+            "properties": {
+              "Rotation": 90,
+              "Color": [
+                { "p": 0, "rgb": [142, 110, 225] },
+                { "p": 1, "rgb": [96, 68, 168] }
+              ],
+              "Transparency": [
+                { "p": 0, "a": 0 },
+                { "p": 1, "a": 0 }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
