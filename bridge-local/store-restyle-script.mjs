@@ -3,7 +3,18 @@
 // '14:1107', '14:8534', '14:9376', '14:1949') to match the 3D Glossy Jelly Cushion HUD style
 // while preserving 100% the TurtleRace Store / ReferenceSimulator & Rarity color palettes.
 
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const closeIconPath = path.join(__dirname, 'data', 'images', 'TR_Toony_Icon_Close.png');
+const CLOSE_ICON_B64 = fs.existsSync(closeIconPath)
+  ? fs.readFileSync(closeIconPath).toString('base64')
+  : '';
+
 export const STORE_RESTYLE_SCRIPT = `
+const CLOSE_ICON_B64 = '${CLOSE_ICON_B64}';
 await figma.loadAllPagesAsync();
 const page = figma.root.children.find(p => p.name === '02 Screens & Responsive QA') || figma.currentPage;
 await figma.setCurrentPageAsync(page);
@@ -41,12 +52,13 @@ const TR_OUTLINE = '#142E47';
 const TR_SHADOW  = '#0D1D2D';
 
 // 100% Authentic TurtleRace Store Palette: [topBright, midMain, bottomRich, lip3D, specularEdge]
+// Zero harsh neon red — Active tab uses Warm Honey-Gold (matching HUD Coins/Turtles), Close uses soft Coral-Rose + custom 3D icon
 const STORE_PALETTE = {
   ModalShell:  ['#75F0FF', '#1E9FF5', '#0B63BD', '#063875', '#C7FAFF'],
   Header:      ['#5CE6FF', '#1478EB', '#08429C', '#04245C', '#C2F8FF'],
-  Close:       ['#FF7369', '#E63939', '#B51D1D', '#7A1010', '#FFC2BD'],
-  TabActive:   ['#FF7066', '#E63939', '#B81D1D', '#7D1111', '#FFC2BD'],
-  TabInactive: ['#6E9EE0', '#3B65A3', '#254473', '#172C4D', '#B3D1FF'],
+  Close:       ['#FFBAC4', '#F0657A', '#C43B52', '#821D30', '#FFE3E8'],
+  TabActive:   ['#FFF480', '#FFC72C', '#E69100', '#9E5800', '#FFFFCC'],
+  TabInactive: ['#78A8E8', '#416FB0', '#284A80', '#183059', '#BFE0FF'],
   ActionCoins: ['#88FF2E', '#2BD130', '#109424', '#096116', '#DCFF9E'],
   ActionRobux: ['#5CE6FF', '#1988F5', '#0A52B8', '#063580', '#C2F8FF'],
   ActionInfo:  ['#5CE6FF', '#1490EB', '#0958AD', '#063875', '#C2F8FF'],
@@ -55,7 +67,7 @@ const STORE_PALETTE = {
   OutcomeUncommon:  ['#88FF2E', '#2BD130', '#109424', '#096116', '#DCFF9E'],
   OutcomeRare:      ['#DF80FF', '#9830F5', '#5E12B8', '#3B087A', '#F4CCFF'],
   OutcomeEpic:      ['#FFF04D', '#FFA600', '#D45A00', '#8F3500', '#FFFFB8'],
-  OutcomeLegendary: ['#FF7066', '#E63939', '#B81D1D', '#7D1111', '#FFC2BD']
+  OutcomeLegendary: ['#FFE066', '#FF8C24', '#CC4B00', '#852A00', '#FFF5B8']
 };
 
 const loadedFonts = new Set();
@@ -182,29 +194,33 @@ if (headerComp) {
   if (title) {
     await styleTextNode(title, TR_OUTLINE, 2.2, 2, '#FFFFFF');
   }
-  // Style the Close button inside TR/Store/Header
-  const closeBtn = headerComp.children.find(n => n.type === 'INSTANCE' && n.name !== 'Icon / Shop' && n.x > 200);
-  if (closeBtn) {
-    closeBtn.cornerRadius = 12;
-    closeBtn.fills = linearGrad([
-      [0.00, '#FF7369'],
-      [0.50, '#E63939'],
-      [0.80, '#B51D1D'],
-      [1.00, '#7A1010']
-    ]);
-    closeBtn.strokes = [{ type: 'SOLID', color: rgb(TR_OUTLINE) }];
-    closeBtn.strokeWeight = 2.5;
-    closeBtn.effects = [
-      { type: 'INNER_SHADOW', color: { r: 1, g: 1, b: 1, a: 0.65 }, offset: { x: 0, y: 2 }, radius: 0, visible: true, blendMode: 'NORMAL' },
-      { type: 'INNER_SHADOW', color: { ...rgb('#7A1010'), a: 0.90 }, offset: { x: 0, y: -4 }, radius: 0, visible: true, blendMode: 'NORMAL' },
-      { type: 'DROP_SHADOW', color: { ...rgb(TR_OUTLINE), a: 0.85 }, offset: { x: 0, y: 2 }, radius: 0, visible: true, blendMode: 'NORMAL' }
-    ];
-    for (const v of closeBtn.findAll(ch => ch.type === 'VECTOR' || ch.type === 'BOOLEAN_OPERATION')) {
-      v.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 } }];
-      v.strokes = [{ type: 'SOLID', color: rgb(TR_OUTLINE) }];
-      if ('strokeWeight' in v) v.strokeWeight = 1.8;
+  // Style the Close button inside TR/Store/Header with the generated 3D Toony Close icon
+  const closeBtn = headerComp.children.find(n => (n.type === 'INSTANCE' || n.type === 'FRAME') && n.name !== 'Icon / Shop' && n.x > 200);
+  if (closeBtn && CLOSE_ICON_B64) {
+    const closeImg = figma.createImage(figma.base64Decode(CLOSE_ICON_B64));
+    let closeIconComp = comps.findOne(n => n.type === 'COMPONENT' && n.name === 'TR/Store/Icon/Close');
+    if (!closeIconComp) {
+      closeIconComp = figma.createComponent();
+      closeIconComp.name = 'TR/Store/Icon/Close';
+      comps.appendChild(closeIconComp);
+      closeIconComp.x = 1360;
+      closeIconComp.y = 340;
     }
-    mutated.push(closeBtn.id);
+    closeIconComp.resize(40, 40);
+    closeIconComp.fills = [{ type: 'IMAGE', scaleMode: 'FIT', imageHash: closeImg.hash }];
+    closeIconComp.strokes = [];
+
+    closeBtn.resize(40, 40);
+    closeBtn.cornerRadius = 12;
+    closeBtn.fills = [{ type: 'IMAGE', scaleMode: 'FIT', imageHash: closeImg.hash }];
+    closeBtn.strokes = [];
+    closeBtn.effects = [
+      { type: 'DROP_SHADOW', color: { ...rgb(TR_OUTLINE), a: 0.78 }, offset: { x: 0, y: 2 }, radius: 0, visible: true, blendMode: 'NORMAL' }
+    ];
+    for (const ch of closeBtn.children) {
+      ch.visible = false;
+    }
+    mutated.push(closeBtn.id, closeIconComp.id);
   }
 }
 

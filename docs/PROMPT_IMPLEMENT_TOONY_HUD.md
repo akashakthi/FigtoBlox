@@ -242,10 +242,10 @@ Selain `HUDScreen.luau`, desain `Store / Improved` (`14:5166` s/d `14:1949`) dan
   - `UIGradient` vertikal `90°`: `#BCE8FA -> #DEF5FF -> #F5FCFF`, `CornerRadius = 18px`, `UIStroke = 2.5px (#142E47)`.
 - **`TR/Store/Header`:**
   - Palet `Header`: `Top = #5CE6FF`, `Mid = #1478EB`, `Bottom = #08429C`, `Lip3D = #04245C`, `Edge = #C2F8FF`, `CornerRadius = 16px`, `BottomLip = 6px`.
-  - Tombol `Close`: Crimson Red (`#FF7369 -> #E63939 -> #B51D1D -> #7A1010`), `CornerRadius = 12px`, `UIStroke = 2.5px (#142E47)`.
+  - Tombol `Close` (`40×40`): Menggunakan icon 3D Toony Glossy Close baru (`assets/ui/toony-pop/TR_Toony_Icon_Close.png` / komponen Figma `TR/Store/Icon/Close`) dengan *soft coral-rose cushion* (`#FFBAC4 -> #F0657A -> #C43B52`), simbol `"✖"` *chunky* putih-krem 3D, dan *outline* `#142E47` (bukan merah menyengat).
 - **`TR/Store/SectionTab` (`Eggs`, `Gamepasses`, `Money`):**
-  - `Active`: Crimson Red (`#FF7066 -> #E63939 -> #B81D1D`, Lip `#7D1111`).
-  - `Inactive`: Steel-Navy Blue (`#6E9EE0 -> #3B65A3 -> #254473`, Lip `#172C4D`).
+  - `Active` (`Eggs`): **Warm Honey-Gold / Sunburst Amber** (`Top = #FFF480`, `Mid = #FFC72C`, `Bottom = #E69100`, `Lip3D = #9E5800`, `Edge = #FFFFCC`) — senada dengan tombol `Turtles` / `Coins` di HUD dan tidak membuat mata lelah.
+  - `Inactive` (`Gamepasses`, `Money`): **Soft Slate-Azure** (`Top = #78A8E8`, `Mid = #416FB0`, `Bottom = #284A80`, `Lip3D = #183059`, `Edge = #BFE0FF`).
 - **`EggCard_*` (4 Kartu Telur Utama):**
   - `MeadowShellEgg`: `['#F2FFE8', '#C6F794', '#6EE038', '#148A22', '#FFFFFF']`
   - `MysticShellEgg`: `['#F8EBFF', '#DFA8FF', '#A654F7', '#5210A3', '#FFFFFF']`
