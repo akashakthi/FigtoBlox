@@ -718,7 +718,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 const PORT = Number(envConfig.PORT) || 8790;
-server.listen(PORT, "127.0.0.1", () => {
+server.listen(PORT, () => {
   console.log("============================================================");
   console.log(`🚀 FigtoBlox Local Bridge aktif di http://localhost:${PORT}`);
   console.log(
