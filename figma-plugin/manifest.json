@@ -5,10 +5,16 @@
   "main": "dist/code.js",
   "ui": "ui.html",
   "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
   "networkAccess": {
-    "allowedDomains": ["*"],
+    "allowedDomains": [
+      "http://localhost",
+      "http://localhost:8790",
+      "http://127.0.0.1:8790"
+    ],
     "reasoning": "Connects to local FigtoBlox bridge server on localhost:8790 for Live Sync and Roblox Open Cloud asset uploads.",
     "devAllowedDomains": [
+      "http://localhost",
       "http://localhost:8790",
       "http://127.0.0.1:8790"
     ]

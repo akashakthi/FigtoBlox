@@ -1,0 +1,4 @@
+interface:
+  display_name: "Figma Desktop Bridge"
+  short_description: "Edit native Figma designs through the local MCP bridge"
+  default_prompt: "Use $figma-desktop-bridge to inspect the connected Figma file and make the requested editable design changes."
