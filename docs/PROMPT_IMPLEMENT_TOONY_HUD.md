@@ -261,10 +261,31 @@ Selain `HUDScreen.luau`, desain `Store / Improved` (`14:5166` s/d `14:1949`) dan
 
 ---
 
-## 6. Checklist Verifikasi (Wajib Lulus)
+## 6. Bonus 2 — Sinkronisasi Visual Daily Login (`Rewards / Existing` & `Rewards / Improved` di Figma)
+
+Seluruh frame Daily Login (`14:12507` `Rewards / Existing / 1380×640` dan `14:12602` s/d `14:13316` `Rewards / Improved / *`) juga telah di-redesign dari tampilan datar menjadi **3D Glossy Jelly Cushion**:
+
+- **`ModalShell` (Outer Frame):** Vibrant Sky-Azure 3D Cushion (`#75F0FF → #1E9FF5 → #0B63BD`, Lip3D `#063875`, Edge `#C7FAFF`, `CornerRadius = 24px`, `UIStroke = 3.5px #142E47`).
+- **`Header` (`DAILY REWARDS`):** Royal-Cobalt 3D Jelly (`#5CE6FF → #1478EB → #08429C`, Lip3D `#04245C`) + tombol `Close` menggunakan icon 3D Toony Glossy Close (`TR_Toony_Icon_Close.png`).
+- **`Content` (Inner Scroll Well):** Bright Milky-Ice Recessed Well (`#BCE8FA → #DEF5FF → #F5FCFF`, `CornerRadius = 18px`, `UIStroke = 2.5px #142E47`).
+- **Kartu `Day 1` s/d `Day 7 GRAND PRIZE` (Centered Layout + `RewardIconPod`):**
+  - Semua elemen di dalam kartu (`DAY N`, `RewardIconPod`, teks jumlah hadiah, dan tombol status) dipusatkan (`HorizontalAlignment = Center`).
+  - Icon `Coin` / `Gem` dibungkus di dalam **3D Glossy Squircle Pedestal (`RewardIconPod`)** (`68×64` untuk single reward, `112×64` menampilkan `Coin + Gem` berdampingan untuk `Day 4` & `Day 7 GRAND PRIZE`).
+  - Palet 3D Jelly per status/tier kartu:
+    - `Day 1–2 (Claimed)`: Mint-Ice (`['#F2FFF6', '#BDF7D0', '#6EE096', '#1B8A46', '#FFFFFF']`), tombol `✓ CLAIMED` Hijau Emerald (`#88FF2E → #2BD130 → #109424`).
+    - `Day 3 (Ready / Today)`: Warm Sunburst Gold (`['#FFFDF0', '#FFE266', '#FFA619', '#B85800', '#FFFFFF']`), tombol `CLAIM!` Honey-Gold (`#FFF480 → #FFC72C → #E69100`).
+    - `Day 4 (Locked Common)`: Sky-Cyan (`['#F0FBFF', '#B5E8FF', '#58C4F5', '#0D6EB8', '#FFFFFF']`), tombol `LOCKED` Frosted Steel (`#C2DCF2 → #87B0D1 → #5B86AB`).
+    - `Day 5–6 (Locked Rare)`: Amethyst-Lavender (`['#FAF0FF', '#E2B8FF', '#AC62F7', '#5812B0', '#FFFFFF']`).
+    - `Day 7 (Grand Prize)`: Royal Sunburst Gold-Orange (`['#FFF8DC', '#FFD44D', '#FF8819', '#AD3800', '#FFFFCC']`).
+- **Footer CTA (`CLAIM TODAY'S REWARD`):** Emerald-Lime 3D Jelly Bar (`#88FF2E → #2BD130 → #109424`, Lip3D `#096116`, teks `FredokaOne` putih `#FFFFFF` + stroke `#142E47`).
+
+---
+
+## 7. Checklist Verifikasi (Wajib Lulus)
 
 - [ ] Tidak ada error/warning di Output Roblox Studio saat Play Solo.
 - [ ] Semua nama Instance utama (`TopFrame`, `ProfileContainer`, `CollectionButton`, `PlayerName`, `Currencies`, `CoinsPill`, `CoinsAmount`, `GemsPill`, `PearlsAmount`, `StreakPill`, `StreakAmount`, `LeftFrame`, `SHOPButton`, `TURTLESButton`, `TASKSButton`, `TasksClaimBadge`, `RightNav`, `TRADEButton`, `REWARDButton`, `SETTINGSButton`, `BottomFrame`, `AreaText`, `Center`, `HOMEButton`, `TRACKButton`, `UPGRADEButton`) tetap ada.
-- [ ] Semua tombol menampilkan 3D Bottom Lip + Raised Cushion Face (`InnerRim`) + Upper Glossy Dome (`GlossCap`) + `#142E47` Navy Border sesuai Figma `27:26154` dan `14:5166`.
-- [ ] Tidak ada warna coklat; 100% menggunakan palet resmi TurtleRace.
+- [ ] Semua tombol menampilkan 3D Bottom Lip + Raised Cushion Face (`InnerRim`) + Upper Glossy Dome (`GlossCap`) + `#142E47` Navy Border sesuai Figma `27:26154`, `14:5166`, dan `14:12507`.
+- [ ] Tidak ada warna coklat atau merah menyengat; 100% menggunakan palet resmi TurtleRace.
+
 
