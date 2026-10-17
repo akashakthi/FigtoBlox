@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+
+# Secrets & Local Config (NEVER commit API keys!)
+.env
+.env.*
+!.env.example
+bridge-local/cache/
+bridge-local/data/
+
+# Build & Temporary Artifacts
+*.rbxl
+*.rbxlx
+test_build.*
+dist/build-temp/
+.DS_Store
+Thumbs.db
+
+# Reference third-party binary/extracted files
+reference/
