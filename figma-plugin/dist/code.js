@@ -898,5 +898,30 @@ figma.ui.onmessage = async (msg) => {
         error: err.message || String(err),
       });
     }
+  } else if (msg.type === "EXECUTE_FIGMA_CODE") {
+    try {
+      const wrapped = "(async function() {\n" + msg.code + "\n})()";
+      const result = await eval(wrapped);
+      let safeResult = result;
+      try {
+        safeResult = JSON.parse(JSON.stringify(result));
+      } catch {
+        safeResult = String(result);
+      }
+      figma.ui.postMessage({
+        type: "EXECUTE_FIGMA_CODE_RESULT",
+        reqId: msg.reqId,
+        ok: true,
+        result: safeResult,
+      });
+      await sendSelectionPreview(msg.mode || "hybrid");
+    } catch (err) {
+      figma.ui.postMessage({
+        type: "EXECUTE_FIGMA_CODE_RESULT",
+        reqId: msg.reqId,
+        ok: false,
+        error: err && err.message ? err.message : String(err),
+      });
+    }
   }
 };

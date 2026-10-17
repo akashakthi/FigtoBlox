@@ -383,6 +383,9 @@
       <span id="liveRevText" style="color:var(--ok);font-size:11px;">Terkirim ke Live Sync!</span>
     </div>
     <div class="btn-row">
+      <button id="btnRestyleHud" style="flex:1;background:#d9822b;color:#fff;" title="Terapkan style Casual Game UI Kit (Golden-Cream Bezel + Candy Glossy) ke Main HUD">🎨 Style Main HUD (Casual Kit)</button>
+    </div>
+    <div class="btn-row">
       <button class="primary" id="btnSendLive">⚡ Send to Roblox Studio</button>
       <button id="btnCopyJson" title="Salin JSON Blueprint ke Clipboard (Mode Manual tanpa Bridge)">📋 Copy JSON</button>
     </div>
@@ -393,6 +396,7 @@
     const BRIDGE_URL = "http://localhost:8790";
     let currentBlueprint = null;
     let bridgeOnline = false;
+    let lastExecutedReqId = null;
 
     const bridgeDot = document.getElementById("bridgeDot");
     const bridgeText = document.getElementById("bridgeText");
@@ -428,7 +432,7 @@
       parent.postMessage({ pluginMessage: { type: "REFRESH_PREVIEW", mode: modeSelect.value } }, "*");
     });
 
-    // Check Local Bridge health periodically
+    // Check Local Bridge health periodically + run queued Figma scripts
     async function checkBridgeStatus() {
       try {
         const res = await fetch(`${BRIDGE_URL}/api/status`);
@@ -446,6 +450,22 @@
         if (data.creatorType) {
           document.getElementById("cfgCreatorType").value = data.creatorType;
         }
+
+        if (data.pendingFigmaExec && data.pendingFigmaExec.reqId && data.pendingFigmaExec.reqId !== lastExecutedReqId) {
+          lastExecutedReqId = data.pendingFigmaExec.reqId;
+          setStatus("🎨 Menerapkan perubahan desain langsung di kanvas Figma…", "var(--lilac)");
+          parent.postMessage(
+            {
+              pluginMessage: {
+                type: "EXECUTE_FIGMA_CODE",
+                reqId: data.pendingFigmaExec.reqId,
+                code: data.pendingFigmaExec.code,
+                mode: modeSelect.value,
+              },
+            },
+            "*"
+          );
+        }
       } catch {
         bridgeOnline = false;
         bridgeDot.className = "dot warn";
@@ -453,7 +473,7 @@
       }
     }
     checkBridgeStatus();
-    setInterval(checkBridgeStatus, 3500);
+    setInterval(checkBridgeStatus, 1500);
 
     // Render hierarchy tree
     function renderTree(rootNode) {
@@ -544,6 +564,28 @@
     }
 
     // Buttons
+    document.getElementById("btnRestyleHud").addEventListener("click", async () => {
+      try {
+        setStatus("🎨 Mengambil script Casual Kit HUD & menerapkan ke Figma…", "var(--lilac)");
+        const res = await fetch(`${BRIDGE_URL}/api/restyle-hud-script`);
+        const data = await res.json();
+        if (!data.ok || !data.code) throw new Error("Gagal mengambil script restyle HUD");
+        parent.postMessage(
+          {
+            pluginMessage: {
+              type: "EXECUTE_FIGMA_CODE",
+              reqId: "manual_hud_" + Date.now(),
+              code: data.code,
+              mode: modeSelect.value,
+            },
+          },
+          "*"
+        );
+      } catch (err) {
+        setStatus("Gagal memuat script HUD dari Local Bridge: " + err.message, "var(--err)");
+      }
+    });
+
     document.getElementById("btnSendLive").addEventListener("click", () => {
       setStatus("Mengekspor layer & merender gambar PNG dari Figma…", "var(--lilac)");
       parent.postMessage(
@@ -708,6 +750,26 @@
           setStatus("✓ UI dari Roblox Studio berhasil dibangun di kanvas Figma!", "var(--ok)");
         } else {
           setStatus("Gagal membangun capture Studio: " + msg.error, "var(--err)");
+        }
+      } else if (msg.type === "EXECUTE_FIGMA_CODE_RESULT") {
+        if (msg.ok) {
+          setStatus("✓ Style Main HUD (Casual Kit: Golden-Cream Bezel + Candy Glossy) berhasil diterapkan!", "var(--ok)");
+        } else {
+          setStatus("Gagal menjalankan script Figma: " + msg.error, "var(--err)");
+        }
+        try {
+          await fetch(`${BRIDGE_URL}/api/figma-exec/result`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              reqId: msg.reqId,
+              ok: msg.ok,
+              result: msg.result,
+              error: msg.error,
+            }),
+          });
+        } catch {
+          // Ignore network error reporting result
         }
       }
     };

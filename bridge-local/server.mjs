@@ -3,6 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { HUD_RESTYLE_SCRIPT } from "./hud-restyle-script.mjs";
+
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -88,6 +90,11 @@ const studioReceivers = new Map(); // receiverId -> { lastSeen, active, liveSync
 const studioUploads = new Map(); // uploadId -> { name, chunks: [] }
 let studioUpSeq = 0;
 let latestStudioCapture = null; // { seq, state, payload, error, createdAt }
+
+// Live Figma Plugin API script execution queue (via FigtoBlox plugin UI)
+let figmaExecSeq = 0;
+let currentFigmaExec = null; // { reqId, code, createdAt, resolve, timer }
+
 
 function makeTransferId(seed) {
   const hex = crypto.createHash("sha256").update(String(seed)).digest("hex").slice(0, 48);
@@ -401,6 +408,9 @@ const server = http.createServer(async (req, res) => {
           : "",
         activeStudioCount,
         cachedImagesCount: Object.keys(imageCache).length,
+        pendingFigmaExec: currentFigmaExec
+          ? { reqId: currentFigmaExec.reqId, code: currentFigmaExec.code }
+          : null,
         exports: Array.from(blueprintsByCode.values()).map((e) => ({
           code: e.code,
           transferId: e.transferId,
@@ -710,12 +720,97 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     }
 
+    // 13. Live Figma Plugin API Execution (POST /api/figma-exec, POST /api/figma-exec/result, GET /api/restyle-hud-script)
+    if (req.method === "GET" && pathname === "/api/restyle-hud-script") {
+      return sendJson(res, 200, { ok: true, code: HUD_RESTYLE_SCRIPT });
+    }
+
+    if (req.method === "POST" && (pathname === "/api/figma-exec" || pathname === "/api/restyle-hud")) {
+      const body = await readJsonBody(req);
+      const code = pathname === "/api/restyle-hud" ? HUD_RESTYLE_SCRIPT : String(body.code || "");
+      if (!code.trim()) {
+        return sendJson(res, 400, { ok: false, error: "Code parameter is required" });
+      }
+      figmaExecSeq += 1;
+      const reqId = `fexec_${figmaExecSeq}_${Date.now()}`;
+
+      if (currentFigmaExec && currentFigmaExec.resolve) {
+        clearTimeout(currentFigmaExec.timer);
+        currentFigmaExec.resolve({ ok: false, error: "Superseded by newer figma-exec request" });
+      }
+
+      const execPromise = new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          // Keep currentFigmaExec queued so as soon as FigtoBlox plugin is opened in Figma it runs immediately
+          resolve({
+            ok: false,
+            timeout: true,
+            queued: true,
+            reqId,
+            error: "Queued in Local Bridge — waiting for FigtoBlox plugin in Figma Desktop.",
+          });
+        }, Number(body.timeoutMs) || 15000);
+
+        currentFigmaExec = {
+          reqId,
+          code,
+          createdAt: Date.now(),
+          resolve,
+          timer,
+        };
+      });
+
+      const execResult = await execPromise;
+      return sendJson(res, 200, execResult);
+    }
+
+    if (req.method === "POST" && pathname === "/api/figma-exec/result") {
+      const body = await readJsonBody(req);
+      if (body?.result?.previewBase64) {
+        const previewPath = path.join(DATA_DIR, "hud-preview.png");
+        fs.writeFileSync(previewPath, Buffer.from(body.result.previewBase64, "base64"));
+        delete body.result.previewBase64;
+        body.result.previewSavedTo = previewPath;
+        console.log(`[FigtoBlox Bridge] Saved HUD preview PNG to ${previewPath}`);
+      }
+      fs.writeFileSync(
+        path.join(DATA_DIR, "last-figma-exec-result.json"),
+        JSON.stringify(body, null, 2),
+        "utf8"
+      );
+      if (currentFigmaExec && (!body.reqId || currentFigmaExec.reqId === body.reqId)) {
+        clearTimeout(currentFigmaExec.timer);
+        const resolveFn = currentFigmaExec.resolve;
+        currentFigmaExec = null;
+        if (resolveFn) {
+          resolveFn({
+            ok: Boolean(body.ok),
+            reqId: body.reqId,
+            result: body.result,
+            error: body.error,
+          });
+        }
+      }
+      console.log(`[FigtoBlox Bridge] Figma code execution completed (${body.reqId}): ok=${body.ok}`);
+      return sendJson(res, 200, { ok: true });
+    }
+
     return sendJson(res, 404, { error: `Endpoint tidak ditemukan: ${req.method} ${pathname}` });
   } catch (err) {
     console.error("[FigtoBlox Bridge] Internal error:", err);
     return sendJson(res, 500, { error: err.message || "Internal server error" });
   }
 });
+
+// Pre-enqueue initial HUD restyle so as soon as FigtoBlox plugin polls /api/status it applies automatically
+figmaExecSeq += 1;
+currentFigmaExec = {
+  reqId: `fexec_autohud_${figmaExecSeq}`,
+  code: HUD_RESTYLE_SCRIPT,
+  createdAt: Date.now(),
+  resolve: null,
+  timer: null,
+};
 
 const PORT = Number(envConfig.PORT) || 8790;
 server.listen(PORT, () => {
@@ -731,3 +826,4 @@ server.listen(PORT, () => {
   console.log("📦 Contoh kode siap uji di Studio: SHOP01");
   console.log("============================================================");
 });
+
