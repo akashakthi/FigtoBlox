@@ -60,10 +60,17 @@ FigtoBlox/
 ├── .gitignore                         # Melindungi .env (API Key), node_modules, dan file sementara
 ├── .env.example                       # Template konfigurasi untuk bridge-local
 ├── docs/
+│   ├── PROMPT_IMPROVE_AI_FIGMA_ROBLOX.md    # Master AI System Prompt, dual-bridge workflow, & quality rules
+│   ├── UI_UNIFIED_PLAN.md                   # Master plan modal UI (Daily Tasks, Settings, Rewards, RacePrep)
+│   ├── PROMPT_IMPLEMENT_TOONY_HUD.md        # Prompt & helper Luau untuk HUD 3D Jelly Cushion
 │   ├── FIGMA_ROBLOX_PRIVATE_PLUGIN_PLAN.md  # Rencana teknis, tahapan (P0-P3), dan acceptance criteria
 │   └── REFERENCE_ANALYSIS.md                # Dokumentasi teknis hasil bedah arsitektur referensi
+├── figma-desktop-bridge/              # Plugin Figma Desktop Bridge & MCP server untuk manipulasi AI kanvas
+│   ├── plugin/                        # Manifest, code.js, ui.html untuk Figma Desktop (Plugins -> Development)
+│   ├── mcp-server/                    # MCP bridge-session runner untuk Codex / Claude / Antigravity
+│   └── README.md                      # Panduan lengkap setup & pemakaian Figma Desktop Bridge
 ├── schema/                            # Kontrak JSON Schema untuk Blueprint & Asset Manifest
-├── figma-plugin/                      # Source code plugin exporter Figma (TypeScript)
+├── figma-plugin/                      # Source code plugin exporter Figma ke Roblox Studio (TypeScript)
 ├── bridge-local/                      # Local server (localhost:8790) untuk Live Sync & Open Cloud Upload
 ├── studio-plugin/                     # Source code plugin importer Roblox Studio (Luau / Rojo)
 ├── fixtures/                          # Contoh payload blueprint JSON untuk pengujian

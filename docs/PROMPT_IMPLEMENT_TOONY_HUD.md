@@ -261,77 +261,73 @@ Selain `HUDScreen.luau`, desain `Store / Improved` (`14:5166` s/d `14:1949`) dan
 
 ---
 
-## 6. Bonus 2 — Sinkronisasi Visual Daily Login (`Rewards / Existing` & `Rewards / Improved` di Figma)
+## 6. Bonus 2 — Sinkronisasi Visual Daily Login (`Rewards / Existing` & `Rewards / Improved` di Figma — Clean Hierarchy & White Space)
 
-Seluruh frame Daily Login (`14:12507` `Rewards / Existing / 1380×640` dan `14:12602` s/d `14:13316` `Rewards / Improved / *`) telah di-redesign menjadi **3D Glossy Jelly Cushion** dengan **High-Contrast Dark Showcase Stage** dan **Progressive Rarity Escalation (Day 1 → Day 7)**:
+Seluruh frame Daily Login (`14:12507` `Rewards / Existing / 1380×640` dan `14:12602` s/d `14:13316` `Rewards / Improved / *`) telah di-rombak mengikuti aturan **Clean Visual Hierarchy, Generous White Space, & Button-Only 3D Affordance** (sesuai benchmark edit manual **Day 4**):
 
-- **`ModalShell` (Outer Frame):** Vibrant Sky-Azure 3D Cushion (`#75F0FF → #1E9FF5 → #0B63BD`, Lip3D `#063875`, Edge `#C7FAFF`, `CornerRadius = 24px`, `UIStroke = 3.5px #142E47`).
-- **`Header` (`DAILY REWARDS`):** Royal-Cobalt 3D Jelly (`#5CE6FF → #1478EB → #08429C`, Lip3D `#04245C`) + tombol `Close` menggunakan **Vivid Ruby-Crimson 3D Glossy Close Icon** (`assets/ui/toony-pop/TR_Toony_Icon_Close.png`).
-- **`Content` (Inner Scroll Well):** Bright Milky-Ice Recessed Well (`#BCE8FA → #DEF5FF → #F5FCFF`, `CornerRadius = 18px`, `UIStroke = 2.5px #142E47`).
-- **Arsitektur Kartu `Day 1` s/d `Day 7` (Anti-Tabrakan Warna + Makin Tinggi Rarity Makin Meriah):**
-  1. **`DayHeaderRibbon` (3D Rarity Header Pill di bagian atas kartu):**
-     - `Day 1`: `'DAY 1'` — Common Steel-Blue (`#5CE6FF → #1E88E5 → #0D47A1`)
-     - `Day 2`: `'DAY 2'` — Uncommon Mint-Emerald (`#75FF9E → #1ED760 → #0B8A3E`)
-     - `Day 3`: `'★ DAY 3 · TODAY!'` — Active Sunburst Gold (`#FFF066 → #FFB300 → #CC6600`) di atas kartu **Electric Aqua-Cyan** (`#E8FFFF → #78EEFF → #19BDF5`) sehingga tombol kuning `CLAIM!` dan koin emas tidak bertabrakan dengan warna kartu.
-     - `Day 4`: `'DAY 4 · RARE'` — Rare Sapphire-Cobalt (`#63B8FF → #1968E6 → #0A358A`)
-     - `Day 5`: `'★ DAY 5 · EPIC'` — Epic Royal Amethyst (`#E580FF → #9B26E6 → #52098A`)
-     - `Day 6`: `'★ DAY 6 · EPIC+'` — Epic+ Magenta-Berry (`#FF80D5 → #E01988 → #85064E`)
-     - `Day 7`: `'👑 DAY 7 · GRAND PRIZE JACKPOT 👑'` — Legendary Crimson-Gold (`#FF854D → #E62E19 → #8A0B0B`) di atas kartu **Sunburst Gold-Amber** (`#FFFCE0 → #FFD84D → #FF8C19`).
-  2. **`RewardIconPod` (High-Contrast Dark Midnight Showcase Stage):**
-     - Menggunakan panggung gelap kontras tinggi (`#1A3B63 → #0E223B` untuk Day 1–4, `#2B1452 → #15072E` untuk Day 5–6, `#2E1654 → #14082B` dengan *golden inner glow* `#FFD438` untuk Day 7) sehingga icon `Coin` kuning dan `Gem` biru muda 100% menyala dan **tidak pernah bertabrakan** dengan warna bodi kartu.
-  3. **Komposisi Icon Progresif (Makin Tinggi Hari Makin Meriah):**
-     - `Day 1`: `1× Coin` (`40×40`)
-     - `Day 2`: `1× Gem/Pearl` (`42×42`)
-     - `Day 3 (Today)`: `2× Overlapping Gold Coins` (`36×36` + `44×44`, `itemSpacing = -10`)
-     - `Day 4 (Rare)`: `2× Coins + 1× Gem` (`34×34` + `42×42` + `38×38`, `itemSpacing = -6`)
-     - `Day 5 (Epic)`: `3× Gold Coin Treasure Fan` (`34×34` + `46×46` + `34×34`, `itemSpacing = -8`)
-     - `Day 6 (Epic+)`: `3× Diamond Pearl Cluster` (`34×34` + `46×46` + `34×34`, `itemSpacing = -8`)
-     - `Day 7 (Grand Prize Jackpot)`: **`2× Gold Coins` + Icon Peti Harta Karun 3D (`assets/ui/toony-pop/TR_Toony_Icon_GrandPrizeChest.png`, `68×56`) + `2× Diamond Pearls`** di dalam panggung lebar (`288×58`).
-- **Footer CTA (`CLAIM TODAY'S REWARD`):** Emerald-Lime 3D Jelly Bar (`#88FF2E → #2BD130 → #109424`, Lip3D `#096116`, teks `FredokaOne` putih `#FFFFFF` + stroke `#142E47`).
+- **Aturan Hierarki 3D vs Flat (Anti-Slop):**
+  - **Efek 3D Timbul (`InnerRim` + `GlossCap` + `BottomLip`) HANYA untuk Tombol Interaktif** (`CLAIMED`, `CLAIM!`, `LOCKED`, `CLAIM TODAY'S REWARD`, `Close`).
+  - **Kontainer, Header, dan Kartu Non-Tombol WAJIB Flat & Bersih** (tanpa pita/box tambahan di atas judul, tanpa kotak gelap di belakang icon, dan tanpa teks rate/rarity yang berlebihan).
+- **`ModalShell` (Outer Frame):** Flat Clean Sky-Azure (`#2B95EB`, `CornerRadius = 24px`, `UIStroke = 3px #142E47`).
+- **`Header` (`DAILY REWARDS`):** Flat Royal-Blue (`#1470D6`, `CornerRadius = 16px`, `UIStroke = 2.5px #142E47`) + tombol `Close` menggunakan **Vivid Ruby-Crimson 3D Glossy Close Icon** (`assets/ui/toony-pop/TR_Toony_Icon_Close.png`).
+- **`Content` (Inner Scroll Well):** Pure Airy Ice-White (`#F4F9FD`, `CornerRadius = 18px`, `UIStroke = 2px #142E47`) untuk memberikan **White Space** yang lega.
+- **Arsitektur Kartu `Day 1` s/d `Day 7` (Seperti Benchmark `Day 4`):**
+  1. **Tanpa `DayHeaderRibbon` & Tanpa Teks Rate/Rarity:**
+     - Judul kartu cukup bersih: **`DAY 1`**, **`DAY 2`**, **`DAY 3`**, **`DAY 4`**, **`DAY 5`**, **`DAY 6`**, dan **`DAY 7 — GRAND PRIZE`** (`FredokaOne`, putih `#FFFFFF` + stroke `#142E47` `2px`) langsung di atas permukaan kartu tanpa kotak/pita header tambahan.
+  2. **Tanpa Kotak Background Icon (`RewardIconPod` 100% Transparan):**
+     - `RewardIconPod` memiliki `BackgroundTransparency = 1` (tanpa fill/stroke), sehingga icon koin, berlian/pearl, dan peti harta karun melayang bersih di ruang tengah kartu (*white space*).
+  3. **Permukaan Kartu Flat Pastel Berdasarkan Progres:**
+     - `Day 1–2` (Claimed): Clean Sky-Blue (`#8CE0FF → #42B2F5`, border `#142E47` `2.5px`).
+     - `Day 3` (Active Today): Clean Warm-Cream (`#FFF4B8 → #FFD54F`, border `#142E47` `3px`).
+     - `Day 4` (Rare): Clean Azure-Sky (`#8CE0FF → #42B2F5`, border `#142E47` `2.5px`).
+     - `Day 5–6` (Epic): Clean Soft-Lavender (`#E8C2FF → #B870FA`, border `#142E47` `2.5px`).
+     - `Day 7` (Grand Prize): Clean Warm-Gold (`#FFF0A6 → #FFC038`, border `#142E47` `3px`).
+  4. **Tombol Status di Bawah Kartu (3D Tactile Button):**
+     - `CLAIMED` (Day 1–2): 3D Muted Slate-Blue (`#78A8E8 → #416FB0 → #284A80`).
+     - `CLAIM!` (Day 3): 3D Sunburst Gold (`#FFE038 → #FF9E00 → #D45800`, Lip `#8F3500`).
+     - `LOCKED` (Day 4–7): 3D Clean Slate (`#78A8E8 → #416FB0 → #284A80`).
+- **Footer CTA (`CLAIM TODAY'S REWARD`):** 3D Emerald-Lime Button (`#88FF2E → #2BD130 → #109424`, Lip3D `#096116`, teks `FredokaOne` putih `#FFFFFF` + stroke `#142E47`).
 
 ---
 
-## 7. Bonus 3 — Redesign UX & Visual 3D Jelly untuk `TURTLE RACE` (`RacePrep`), `DAILY TASKS`, dan `UPGRADE TURTLE` (`Merger`)
+## 7. Bonus 3 — Clean Hierarchy & White Space untuk `TURTLE RACE` (`RacePrep`), `DAILY TASKS`, dan `UPGRADE TURTLE` (`Merger`)
 
-Seluruh layar inti permainan (`14:14574` `RacePrep / Improved`, `14:12099` `Tasks / Improved`, `14:10454` `Merger / Improved`, `14:3391` `Sell / Improved`, serta *Master Components* `8:332`, `8:302`, `8:323..325`, `8:181..205`, `8:421..429`, `8:473..519`) di Figma telah di-redesign agar **warna hidup (tidak pucat/mati)**, **100% muat tanpa terpotong**, dan **UX instan dipahami pemain**:
+Seluruh layar inti permainan (`14:14574` `RacePrep / Improved`, `14:12099` `Tasks / Improved`, `14:10454` `Merger / Improved`, `14:3391` `Sell / Improved`, serta *Master Components* `8:332`, `8:302`, `8:323..325`, `8:181..205`, `8:421..429`, `8:473..519`) telah dibersihkan dari efek 3D berlebih dan sub-frame yang tidak perlu:
 
 ### A. `TURTLE RACE` (`RacePrep` — `14:14574` s/d `14:14992`)
-1. **Perbaikan UX & Tata Letak (Zero Clipping):**
-   - **Panel Kiri (`StagePanel`):** Tinggi tiap kartu Stage dipadatkan dari `84px` menjadi `62px` (`itemSpacing = 7`) dengan pita atas `WorldHeaderRibbon` (`🏆 WORLD 1 · ★ 9 / 15 MEDALS`). Seluruh 5 stage utama (`Stage 1-1` s/d `Stage Boss 1`) langsung terlihat utuh tanpa terpotong:
-     - `Stage 1-1..1-3` (Cleared): Emerald-Lime 3D Jelly (`✓ STAGE 1-1 · ★★★` + urutan lintasan `🌿 Land ➔ 🌊 Water ➔ 🐸 Semi`).
-     - `Stage 1-4` (Selected): Sunburst Gold 3D Jelly (`★ STAGE 1-4 · SELECTED`).
-     - `Stage Boss 1`: Royal Amethyst Purple 3D Jelly (`👑 STAGE BOSS 1`).
-   - **Pita Urutan Estafet (`RelayHeaderRibbon` di atas `OrderedTeamSlots`):**
-     - Pita Midnight-Navy (`#1A3B63 → #0E223B`, `28px` tinggi) bertuliskan:
-       `🏁 STAGE 1-4 RELAY TRACK: [1] 🌿 LAND START ➔ ⚡ QTE ➔ [2] 🌊 WATER ➔ ⚡ QTE ➔ [3] 🐸 SEMI FINISH`
-     - Menjelaskan secara instan bahwa setiap balapan terdiri dari **3 Leg Estafet berurutan** yang dipisahkan oleh *Quick-Time Event (QTE)*.
-   - **3 Kartu Tim Estafet (`OrderedTeamSlots` — `144px` tinggi, Warna Semantik Medan):**
-     - `Slot 1 (Leg 1 · Land)`: Kartu **Leaf-Lime** (`#F2FFE8 → #BDF788 → #5CE024`, Lip `#168A1E`) + pita `🌿 LEG 1 · LAND [✓ +25% SPD]` + panggung gelap `#163B24 → #0B2113`.
-     - `Slot 2 (Leg 2 · Water)`: Kartu **Ocean-Cyan** (`#E8FBFF → #85E8FF → #19A8F5`, Lip `#0852A8`) + pita `🌊 LEG 2 · WATER [✓ +25% SPD]` + panggung gelap `#12345E → #091C36`.
-     - `Slot 3 (Leg 3 · Semi)`: Kartu **Tropical-Teal** (`#EAFFF8 → #85FFE0 → #14C9A8`, Lip `#086B5E`) + pita `🐸 LEG 3 · SEMI [✓ +25% SPD]` + panggung gelap `#103D3D → #072224`.
-   - **Baris Aksi & Tab Filter Semantik (`36px` & `34px`):**
-     - Tombol `⚡ AUTO BEST TEAM` (Sunburst Gold) & `🎯 PRACTICE QTE` (Royal Azure).
-     - Tab filter dengan warna medan: `★ ALL TURTLES` (Gold), `🌿 LAND` (Lime), `🌊 WATER` (Cyan), `🐸 SEMI` (Teal).
-   - **Grid Koleksi Kura-Kura (`TurtleGridRow` — `164px` tinggi, 100% Terlihat Utuh):**
-     - Karena tinggi `OrderedTeamSlots` dipadatkan dari `230px` ke `144px`, seluruh baris pertama berisi 5 kartu kura-kura (`Common`, `Uncommon`, `Rare`, `Epic`, `Legendary`) kini **100% terlihat utuh** di dalam layar lengkap dengan **Dark Midnight Showcase Stage**, **Rarity Badge 3D**, dan stat **`⚡ SPD 120 · ❤ STA 100`**.
-   - **Footer CTA (`🏁 START RACE!`):** Emerald-Lime 3D Jelly Bar penuh (`#88FF2E → #2BD130 → #109424`, Lip `#096116`).
+1. **White Space & Penghapusan Sub-Box Non-Interaktif:**
+   - Panel `StagePanel` dan `TeamPanel` menggunakan permukaan **Pure Airy Ice-White (`#F4F9FD`)** flat (`UIStroke = 2px #142E47`).
+   - Pita dekoratif non-interaktif (`WorldHeaderRibbon`, `RelayHeaderRibbon`, `SlotHeaderRibbon`) dihapus agar tidak menyamar sebagai tombol.
+   - Seluruh kotak background di belakang gambar kura-kura (`TurtlePreview`) dibuat **100% transparan (`BackgroundTransparency = 1`)** sehingga siluet kura-kura tampil bersih di atas kartu.
+2. **Kartu Stage & Slot Tim Estafet (Flat Clean Cards):**
+   - **Panel Kiri (`StagePanel`):** 5 kartu stage (`64px` tinggi) tampil utuh tanpa terpotong:
+     - `Stage 1-1..1-3` (Cleared): Flat Soft Mint (`#D8F8B8 → #A6EB70`), judul bersih `STAGE 1-1 — ★★★`, subteks `Land  •  Water  •  Semi`.
+     - `Stage 1-4` (Selected): Flat Warm Cream-Gold (`#FFF3B0 → #FFD859`), judul `STAGE 1-4 — SELECTED`.
+     - `Stage Boss 1`: Flat Soft Lavender (`#F0D6FF → #D49EFF`), judul `STAGE BOSS 1`.
+   - **3 Kartu Tim Estafet (`OrderedTeamSlots` — `144px` tinggi, Flat Pastel Terrain Cards):**
+     - `Slot 1 (Leg 1 · Land)`: Flat Soft Mint (`#E8FCD4 → #C2F299`) + teks bersih `LEG 1 • LAND (+25% SPD)`.
+     - `Slot 2 (Leg 2 · Water)`: Flat Soft Ice-Blue (`#E3F6FF → #ADE2FF`) + teks bersih `LEG 2 • WATER (+25% SPD)`.
+     - `Slot 3 (Leg 3 · Semi)`: Flat Soft Aqua-Mint (`#E0FAF5 → #A3F0E0`) + teks bersih `LEG 3 • SEMI (+25% SPD)`.
+3. **Tombol Interaktif & Tab Filter (3D Tactile Buttons):**
+   - Hanya tombol klik (`AUTO BEST TEAM`, `PRACTICE QTE`, tab filter `ALL`, `LAND`, `WATER`, `SEMI`, dan tombol utama `START RACE`) yang memiliki efek **3D Raised Cushion + Bottom Lip**.
+4. **Grid Koleksi Kura-Kura (`TurtleGridRow` — `164px` tinggi):**
+   - Kartu kura-kura (`8:473..8:477`) memakai permukaan **Flat Pastel Rarity** (`#FFFFFF → #D9EEFF` untuk Common, dst.) dengan `TurtlePreview` transparan, pill rarity flat (`8:421..8:429`), dan stat bersih `SPD 120 • STA 100`.
 
 ### B. `DAILY TASKS` (`Tasks` — `14:12099` s/d `14:12201`)
-1. **3 Kartu Misi 100% Muat Tanpa Scroll (`132px` tinggi per kartu):**
-   - Pita atas `ResetTimerRibbon`: `⏱ DAILY RESET IN 17:39:38 · ★ 1 / 3 QUESTS READY TO CLAIM!`.
-   - **Quest 1 (Selesai / Siap Klaim):** Kartu **Sunburst Gold** (`🏆 MENANGKAN 3 BALAPAN`), bar progres hijau penuh `100%`, tombol **`✓ CLAIM!`** (Emerald-Lime).
-   - **Quest 2 (50% Progres):** Kartu **Ocean-Cyan** (`🥚 TETASKAN 2 TELUR KURA-KURA`), bar progres biru `50%`, tombol **`1 / 2 · GO!`** (Royal Azure).
-   - **Quest 3 (64% Progres):** Kartu **Royal Amethyst Purple** (`⚡ TEMPUH JARAK 500 STUDS`), bar progres ungu `64%`, tombol **`320 / 500`** (Amber-Gold).
+1. **3 Kartu Misi Flat Bersih di Atas White Space (`132px` tinggi per kartu):**
+   - Tanpa `ResetTimerRibbon`. Kontainer utama memakai `#F4F9FD` dengan ruang bernapas (*white space*) yang jelas.
+   - **Quest 1 (Siap Klaim):** Flat Warm Cream-Gold (`#FFF6C2 → #FFE066`), judul bersih `WIN 3 TURTLE RACES`, bar progres hijau penuh, dan **tombol 3D `CLAIM!`** (Emerald-Lime).
+   - **Quest 2 (50% Progres):** Flat Ice-White (`#FFFFFF → #E0F2FF`), judul `HATCH 2 TURTLE EGGS`, bar progres biru `50%`, dan **tombol 3D `1 / 2`** (Royal Azure).
+   - **Quest 3 (64% Progres):** Flat Ice-White (`#FFFFFF → #E0F2FF`), judul `RACE 500 STUDS TOTAL`, bar progres biru `64%`, dan **tombol 3D `320 / 500`** (Slate-Blue).
 
 ### C. `UPGRADE TURTLE` (`Merger` — `14:10454`) & `SELL` (`14:3391`)
-1. **Penggantian Kotak Rumus Matematika Menjadi Panggung Fusi (`124px` tinggi):**
-   - Mengganti teks rumus developer (`"25 × tier4 × duplicates2 · rarity unchanged"`) dengan **3D Sunburst Gold Fusion Pedestal**:
-     - Judul: `⚡ FUSION UPGRADE READY · SOFTSHELL VELVETSKIMMER`
-     - Ringkasan Manfaat: `🔥 Fuse ×2 Duplicates ➔ ⚡ +200 SPEED XP! (SPD Lv.1 ➔ Lv.3 · Best Turtle Kept)`
-     - Panggung gelap `#2E1654 → #14082B` di tengah kartu.
-2. **Grid 6 Kartu Kura-Kura (`TurtleGridRow` — `192px` tinggi) & Tombol Footer:**
-   - Seluruh 6 kartu kura-kura di bawahnya tampil utuh 100% dengan **Dark Midnight Showcase Stage** sesuai rarity masing-masing.
-   - 3 Tombol Footer: `🔥 FUSE DUPLICATES!` (Emerald-Lime), `✓ SELECT ALL DUPES` (Royal Azure), dan `⚡ AUTO FUSE BEST` (Sunburst Gold).
+1. **Kartu Ringkasan Upgrade Flat (`118px` tinggi):**
+   - Kartu info atas memakai **Flat Warm Cream-Gold (`#FFF6C2 → #FFE066`)** (bukan tombol 3D) dengan `TurtlePreview` transparan:
+     - Judul: `UPGRADE READY — SOFTSHELL VELVETSKIMMER`
+     - Subteks: `Merge 2 duplicates for +200 Speed XP (Lv.1 -> Lv.3)`
+2. **Grid 6 Kartu Kura-Kura Flat (`192px` tinggi) & 3 Tombol Footer 3D:**
+   - 6 kartu kura-kura tampil flat & bersih dengan `TurtlePreview` transparan.
+   - 3 tombol interaktif di bawah (`MERGE DUPLICATES`, `SELECT ALL DUPES`, `AUTO MERGE BEST`) tampil menonjol dengan efek **3D Raised Cushion**.
 
 ---
 
@@ -339,8 +335,9 @@ Seluruh layar inti permainan (`14:14574` `RacePrep / Improved`, `14:12099` `Task
 
 - [ ] Tidak ada error/warning di Output Roblox Studio saat Play Solo.
 - [ ] Semua nama Instance utama (`TopFrame`, `ProfileContainer`, `CollectionButton`, `PlayerName`, `Currencies`, `CoinsPill`, `CoinsAmount`, `GemsPill`, `PearlsAmount`, `StreakPill`, `StreakAmount`, `LeftFrame`, `SHOPButton`, `TURTLESButton`, `TASKSButton`, `TasksClaimBadge`, `RightNav`, `TRADEButton`, `REWARDButton`, `SETTINGSButton`, `BottomFrame`, `AreaText`, `Center`, `HOMEButton`, `TRACKButton`, `UPGRADEButton`) tetap ada.
-- [ ] Semua tombol dan kartu menampilkan 3D Bottom Lip + Raised Cushion Face (`InnerRim`) + Upper Glossy Dome (`GlossCap`) + `#142E47` Navy Border + **Dark Midnight Showcase Stage** sesuai Figma `27:26154`, `14:5166`, `14:12507`, `14:14574`, `14:12099`, dan `14:10454`.
+- [ ] **Hierarki 3D vs Flat terjaga ketat:** Efek 3D (`InnerRim` + `GlossCap` + `BottomLip`) hanya diterapkan pada tombol & pill interaktif, sedangkan panel dalam (`#F4F9FD`), kartu item/kura-kura/misi, dan preview icon/kura-kura tampil flat/transparan dengan *white space* yang bersih.
 - [ ] Tidak ada warna coklat; tombol Close menggunakan icon 3D Vivid Ruby-Crimson (`TR_Toony_Icon_Close.png`) dan Day 7 menggunakan `TR_Toony_Icon_GrandPrizeChest.png`.
+
 
 
 
