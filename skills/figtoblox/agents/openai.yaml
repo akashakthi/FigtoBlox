@@ -1,0 +1,4 @@
+interface:
+  display_name: "FigtoBlox"
+  short_description: "Convert Figma UI to Roblox with verified delivery"
+  default_prompt: "Use $figtoblox to inspect the selected Figma UI, preview its blueprint, and send it to the intended Roblox Studio."

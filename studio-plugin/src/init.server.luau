@@ -20,7 +20,13 @@ local StarterGui = game:GetService("StarterGui")
 local Selection = game:GetService("Selection")
 
 local BACKEND_URL = "http://localhost:8790" -- FigtoBlox Local Bridge
-local FW_BUILD = "FigtoBlox 1.0 · Local Bridge"
+FTBMotionInstaller = require(script:WaitForChild("MotionInstaller"))
+FTBLayoutMath = require(script:WaitForChild("LayoutMath"))
+FTBPolishInstaller = require(script:WaitForChild("PolishInstaller"))
+FTBImportContract = require(script:WaitForChild("ImportContract"))
+FTBAssets = require(script:WaitForChild("AssetPanel"))
+FTB_LayoutPolicy = "fit"
+local FW_BUILD = "FigtoBlox 1.1 · Layout & Fidelity"
 local TEXT_SIZE_FACTOR = 1.16 -- matches the old plugin exactly
 -- Where the exporter's baseline reference sits inside Roblox's line box. The
 -- exporter measures the bottom of H's ink; usually that is the typographic
@@ -129,6 +135,7 @@ FW_BASE_FRAC = {
 local MASCOT_ICON = "rbxassetid://107059867564082" -- mascot face (toolbar + header)
 local UITOOLS_ICON = "rbxassetid://115997769122149" -- crossed hammer + wrench (UI Tools)
 local useScale = true -- responsive UDim2.fromScale; false = fixed offset px
+FTB_ExplicitSizing = false
 -- How the whole design lands on screen (toggled in the widget, persisted):
 --   "fit"  = DEFAULT for first-time users: the design is centred and scaled to its
 --            canvas fraction of 1920x1080, aspect-locked — never distorts, best
@@ -267,7 +274,15 @@ local function applyModifier(m, parent)
 	local p = m.properties
 	if m.className == "UICorner" then
 		local cr = p.CornerRadius
-		inst.CornerRadius = UDim.new(cr.scale or 0, cr.offset or 0)
+		local short = math.min(parent:GetAttribute("FTB_DesignW") or 0, parent:GetAttribute("FTB_DesignH") or 0)
+		local function radius(value)
+			if parent:GetAttribute("FTB_LayoutPolicy") == "constraints" then return UDim.new(0, (value.offset or 0) + (value.scale or 0) * short) end
+			if not parent:GetAttribute("FTB_ExplicitSizing") then return UDim.new(value.scale or 0, value.offset or 0) end
+			if short <= 0 then return UDim.new(value.scale or 0, value.offset or 0) end
+			if useScale then return UDim.new((value.scale or 0) + (value.offset or 0) / short, 0) end
+			return UDim.new(0, (value.offset or 0) + (value.scale or 0) * short)
+		end
+		inst.CornerRadius = radius(cr)
 		-- Roblox now supports four independent corner radii. Each assignment is
 		-- guarded so an older Studio build still keeps the common CornerRadius
 		-- instead of dropping the whole modifier.
@@ -275,7 +290,7 @@ local function applyModifier(m, parent)
 			local function setRadius(property, value)
 				if type(value) ~= "table" then return end
 				pcall(function()
-					inst[property] = UDim.new(value.scale or 0, value.offset or 0)
+					inst[property] = radius(value)
 				end)
 			end
 			setRadius("TopLeftRadius", p.per.TopLeft)
@@ -354,6 +369,7 @@ local function applyModifier(m, parent)
 		-- growth only ever needs room on the RIGHT and BELOW.
 		inst:SetAttribute("FigmaHoverRoom", p.FigmaHoverRoom or 0)
 		inst:SetAttribute("FigmaWinW", p.FigmaWinW or 0)
+		inst:SetAttribute("FTB_DynamicLayout", p.FTB_DynamicLayout or nil)
 	elseif m.className == "UIListLayout" then
 		-- _list: one row or one column, placed by the engine. The gap arrives as a
 		-- FRACTION of the Items frame along the fill direction (that is how Padding
@@ -362,26 +378,35 @@ local function applyModifier(m, parent)
 		-- is px there and scales as one.
 		local vertical = p.FigmaListDir ~= "H"
 		local a = p.FigmaListAlign
+		local main = p.FigmaListMainAlign
 		inst.FillDirection = vertical and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
 		inst.SortOrder = Enum.SortOrder.LayoutOrder
 		if vertical then
 			inst.HorizontalAlignment = (a == "Center" and Enum.HorizontalAlignment.Center)
 				or (a == "End" and Enum.HorizontalAlignment.Right) or Enum.HorizontalAlignment.Left
-			inst.VerticalAlignment = Enum.VerticalAlignment.Top
+			inst.VerticalAlignment = main == "Center" and Enum.VerticalAlignment.Center or main == "End" and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top
 		else
 			inst.VerticalAlignment = (a == "Center" and Enum.VerticalAlignment.Center)
 				or (a == "End" and Enum.VerticalAlignment.Bottom) or Enum.VerticalAlignment.Top
-			inst.HorizontalAlignment = Enum.HorizontalAlignment.Left
+			inst.HorizontalAlignment = main == "Center" and Enum.HorizontalAlignment.Center or main == "End" and Enum.HorizontalAlignment.Right or Enum.HorizontalAlignment.Left
 		end
-		inst.Padding = useScale and UDim.new(p.FigmaGapS or 0, 0) or UDim.new(0, p.FigmaGap or 0)
+		inst.Padding = useScale and FTB_LayoutPolicy ~= "constraints" and UDim.new(p.FigmaGapS or 0, 0) or UDim.new(0, p.FigmaGap or 0)
 		inst:SetAttribute("FigmaGap", p.FigmaGap or 0)
+		inst:SetAttribute("FTB_NativeLayout", p.FTB_NativeLayout or nil)
+		inst.Wraps = p.Wraps == true
+		inst.HorizontalFlex = Enum.UIFlexAlignment[p.HorizontalFlex or "None"]
+		inst.VerticalFlex = Enum.UIFlexAlignment[p.VerticalFlex or "None"]
+	elseif m.className == "UIFlexItem" then
+		inst.FlexMode = Enum.UIFlexMode[p.FlexMode or "None"]
 	elseif m.className == "UIPadding" then
 		-- _grid: where the first card sits inside the frame (design px; the scaler
 		-- rescales).
 		inst.PaddingLeft = UDim.new(0, p.FigmaPadL or 0)
+		inst.PaddingRight = UDim.new(0, p.FigmaPadR or 0)
 		inst.PaddingTop = UDim.new(0, p.FigmaPadT or 0)
 		inst.PaddingBottom = UDim.new(0, p.FigmaPadB or 0)
 		inst:SetAttribute("FigmaPadL", p.FigmaPadL or 0)
+		inst:SetAttribute("FigmaPadR", p.FigmaPadR or 0)
 		inst:SetAttribute("FigmaPadT", p.FigmaPadT or 0)
 		inst:SetAttribute("FigmaPadB", p.FigmaPadB or 0)
 	elseif m.className == "UIShadow" then
@@ -412,6 +437,7 @@ local function applyModifier(m, parent)
 	-- Live Sync: modifiers are Framewisp's, so a re-sync can clear and rebuild them
 	-- without disturbing a UICorner/UIStroke a developer added by hand.
 	inst:SetAttribute("FW_Owned", true)
+	inst:SetAttribute("FTB_LayoutPolicy", parent:GetAttribute("FTB_LayoutPolicy"))
 	-- A gradient can belong to the outline rather than the GuiObject's fill.
 	-- Preserve that nesting on both a fresh import and Live Sync rebuilds.
 	if m.modifiers then
@@ -420,12 +446,24 @@ local function applyModifier(m, parent)
 	inst.Parent = parent
 end
 
-local function applyProps(inst, p, pw, ph)
+local function applyProps(inst, p, pw, ph, layoutParent)
+	-- UIListLayout resolves child Scale against the padded content box.
+	local parent = layoutParent or inst.Parent
+	local list = parent and parent:FindFirstChildOfClass("UIListLayout")
+	local pad = parent and parent:FindFirstChildOfClass("UIPadding")
+	if list and list:GetAttribute("FTB_NativeLayout") and pad then
+		pw = math.max(1, pw - (pad:GetAttribute("FigmaPadL") or 0) - (pad:GetAttribute("FigmaPadR") or 0))
+		ph = math.max(1, ph - (pad:GetAttribute("FigmaPadT") or 0) - (pad:GetAttribute("FigmaPadB") or 0))
+	end
 	if inst:IsA("GuiObject") then
 		inst.BorderSizePixel = 0
 	end
 	if p.Size then
 		inst.Size = udim2(p.Size.w, p.Size.h, pw, ph)
+		inst:SetAttribute("FTB_DesignW", p.Size.w)
+		inst:SetAttribute("FTB_DesignH", p.Size.h)
+		inst:SetAttribute("FTB_ExplicitSizing", FTB_ExplicitSizing)
+		inst:SetAttribute("FTB_LayoutPolicy", FTB_LayoutPolicy)
 	end
 	-- Centre pivot for every element (AnchorPoint 0.5): matches Figma's centre origin
 	-- and is nicer for scaling/animation. Position is offset to the element's centre so
@@ -443,6 +481,15 @@ local function applyProps(inst, p, pw, ph)
 		inst.Position = udim2(p.Position.x, p.Position.y, pw, ph)
 	end
 	if p.Position then
+		if FTB_LayoutPolicy == "constraints" and parent and parent:IsA("GuiObject") and p.Size then
+			local rules = p.Constraints or {}
+			local ax,ay=inst.AnchorPoint.X,inst.AnchorPoint.Y
+			local px=p.Position.x+(p.AnchorPoint and 0 or p.Size.w*ax)
+			local py=p.Position.y+(p.AnchorPoint and 0 or p.Size.h*ay)
+			local xs,xo,ws,wo=FTBLayoutMath.Axis(px,p.Size.w,pw,ax,rules.x)
+			local ys,yo,hs,ho=FTBLayoutMath.Axis(py,p.Size.h,ph,ay,rules.y)
+			inst.Position=UDim2.new(xs,xo,ys,yo);inst.Size=UDim2.new(ws,wo,hs,ho)
+		end
 		-- The blueprint just declared this position the truth, so the ink anchor
 		-- must re-derive its base from it. A base captured on an already-shifted
 		-- label (an old build's offset, a hand-drag) survived re-imports and kept
@@ -454,6 +501,19 @@ local function applyProps(inst, p, pw, ph)
 	end
 	if p.Rotation then
 		inst.Rotation = p.Rotation
+	end
+	if inst:IsA("GuiObject") then
+		inst.AutomaticSize = Enum.AutomaticSize[p.AutomaticSize or "None"]
+		if p.AutomaticSize then
+			local x = p.AutomaticSize == "X" or p.AutomaticSize == "XY"
+			local y = p.AutomaticSize == "Y" or p.AutomaticSize == "XY"
+			inst.Size = UDim2.new(x and UDim.new() or inst.Size.X, y and UDim.new() or inst.Size.Y)
+		end
+		if FTB_LayoutPolicy == "constraints" or not useScale then
+			if p.FTB_SizingX == "FILL" then inst.Size = UDim2.new(UDim.new(list and list.FillDirection==Enum.FillDirection.Horizontal and 0 or 1,0),inst.Size.Y) end
+			if p.FTB_SizingY == "FILL" then inst.Size = UDim2.new(inst.Size.X,UDim.new(list and list.FillDirection==Enum.FillDirection.Vertical and 0 or 1,0)) end
+		end
+		if p.FTB_FillParent then inst.Size=UDim2.fromScale(1,1);inst.Position=UDim2.new();inst.AnchorPoint=Vector2.zero end
 	end
 	if p.ZIndex then
 		inst.ZIndex = p.ZIndex
@@ -477,23 +537,19 @@ local function applyProps(inst, p, pw, ph)
 		inst.GroupTransparency = p.GroupTransparency
 	end
 	if inst:IsA("ScrollingFrame") then
+		inst:SetAttribute("FTB_DynamicCanvas",p.FTB_DynamicCanvas or nil)
 		-- Nothing overflowed in the design, so the engine grows the canvas itself —
 		-- on the axis the designer chose. A shop row that a script fills at runtime
 		-- arrives this way, and pinning it to Y left it scrolling the wrong way.
-		if p.AutomaticCanvasSize == "Y" or p.AutomaticCanvasSize == "X" then
+		if p.AutomaticCanvasSize == "Y" or p.AutomaticCanvasSize == "X" or p.AutomaticCanvasSize == "XY" then
 			local sideways = p.AutomaticCanvasSize == "X"
 			inst.CanvasSize = UDim2.new()
-			inst.AutomaticCanvasSize = sideways and Enum.AutomaticSize.X or Enum.AutomaticSize.Y
-			inst.ScrollingDirection = sideways and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
+			inst.AutomaticCanvasSize = Enum.AutomaticSize[p.AutomaticCanvasSize]
+			inst.ScrollingDirection = Enum.ScrollingDirection[p.ScrollingDirection or p.AutomaticCanvasSize]
 		end
-		-- A stated canvas, in design px, as a pure SCALE of the window — so it stays
-		-- right on every screen with no runtime arithmetic. AutomaticCanvasSize cannot
-		-- do this job: a scale-sized child is measured against the WINDOW and never
-		-- contributes to the canvas, so the engine leaves the canvas at window size and
-		-- the whole list below the fold is simply clipped.
-		-- The children keep being measured against the window — that is what Roblox
-		-- does, and re-basing them onto the canvas squashed every one of them by
-		-- exactly canvas/window (a real user report: "everything is stretched").
+		-- CanvasSize.Scale resolves against this frame's parent. Children resolve
+		-- Scale against AbsoluteCanvasSize. Both bases were checked in the engine;
+		-- build/reconcile pass the authored canvas dimensions to the children.
 		if p.CanvasSize and p.Size then
 			local sw, sh = p.Size.w or 0, p.Size.h or 0
 			local cw, ch = p.CanvasSize.w or 0, p.CanvasSize.h or 0
@@ -502,7 +558,7 @@ local function applyProps(inst, p, pw, ph)
 			-- NOT against the scroll frame itself (the same rule UI Tools states in
 			-- refFor). Dividing by the frame blew the canvas up by parent/frame and
 			-- took every card with it: "everything is stretched and huge".
-			if useScale and pw > 0 and ph > 0 then
+			if useScale and FTB_LayoutPolicy ~= "constraints" and pw > 0 and ph > 0 then
 				inst.CanvasSize = UDim2.fromScale(cw / pw, ch / ph)
 			else
 				inst.CanvasSize = UDim2.fromOffset(cw, ch)
@@ -517,7 +573,7 @@ local function applyProps(inst, p, pw, ph)
 				inst.ScrollingDirection = Enum.ScrollingDirection.Y
 			end
 		end
-		if p.FWGridScroll then
+		if p.FWGridScroll and not p.FTB_DynamicCanvas then
 			-- _grid + _scroll: the scaler owns CanvasSize (manual, from the grid's
 			-- real content height) — AutomaticCanvasSize mis-measures padded grids.
 			inst.AutomaticCanvasSize = Enum.AutomaticSize.None
@@ -533,6 +589,11 @@ local function applyProps(inst, p, pw, ph)
 		if p.ScrollBarThickness then
 			inst.ScrollBarThickness = p.ScrollBarThickness
 		end
+		if p.FTB_DynamicCanvas then
+			inst:SetAttribute("FTB_DynamicCanvas",true)
+			inst:SetAttribute("FWGridScroll",nil)
+			inst.ScrollingDirection=Enum.ScrollingDirection[p.ScrollingDirection or "Y"]
+		end
 	end
 	if (inst:IsA("TextButton") or inst:IsA("ImageButton")) and p.AutoButtonColor ~= nil then
 		inst.AutoButtonColor = p.AutoButtonColor
@@ -541,6 +602,8 @@ local function applyProps(inst, p, pw, ph)
 		if p.RichText ~= nil then
 			inst.RichText = p.RichText
 		end
+		inst:SetAttribute("FTB_RichTextSource",p.RichText and p.Text or nil)
+		inst:SetAttribute("FTB_RichTextRendered",nil)
 		if p.Text ~= nil then
 			inst.Text = p.Text
 		end
@@ -585,6 +648,7 @@ local function applyProps(inst, p, pw, ph)
 		if p.LineHeight then
 			inst.LineHeight = p.LineHeight
 		end
+		inst.TextTruncate = Enum.TextTruncate[p.TextTruncate or "None"]
 		-- TextScaled is honoured again, but only where the converter ASKS for it:
 		-- _fit and world-space billboards. The old blanket experiment shrank every
 		-- sibling label by its own ratio — that is why this used to be ignored, and
@@ -683,7 +747,7 @@ local function build(spec, parent, pw, ph, inBB)
 	-- children inherit it through this flag — the tree is only parented into its
 	-- BillboardGui after build, so an ancestor check could never see it here.
 	inBB = inBB or (spec.attributes and spec.attributes.FigmaBillboard ~= nil) or false
-	applyProps(inst, p, pw, ph)
+	applyProps(inst, p, pw, ph, parent)
 	rememberManagedOptionalProps(inst, p)
 	if spec.modifiers then
 		for _, m in ipairs(spec.modifiers) do
@@ -696,7 +760,7 @@ local function build(spec, parent, pw, ph, inBB)
 	-- ScaledSize the engine reads Thickness as a fraction of the parent's shortest
 	-- axis, so an outline keeps its proportion at any viewport and at any camera
 	-- distance inside a billboard — where nothing else could scale it at all.
-	if p.Size and p.Size.w and p.Size.h then
+	if p.Size and p.Size.w and p.Size.h and FTB_LayoutPolicy ~= "constraints" then
 		local short = math.max(1, math.min(p.Size.w, p.Size.h))
 		for _, st in ipairs(inst:GetChildren()) do
 			-- ONLY box outlines. A text outline follows the GLYPHS and must grow with
@@ -900,7 +964,7 @@ local attachScaler
 
 local MODIFIER_CLASSES = {
 	UICorner = true, UIStroke = true, UIGradient = true, UIAspectRatioConstraint = true,
-	UIShadow = true, UIPadding = true, UIListLayout = true, UIGridLayout = true,
+	UIShadow = true, UIPadding = true, UIListLayout = true, UIGridLayout = true, UIFlexItem = true,
 	UITableLayout = true, UIScale = true, UISizeConstraint = true, UITextSizeConstraint = true,
 }
 -- FW_Owned helpers that carry no FigmaNodeId and regenerate themselves — never
@@ -1066,15 +1130,40 @@ local function placeRoot(root, bp)
 	local fellBack = false
 	for _, c in ipairs(root:GetChildren()) do
 		if c:IsA("UIAspectRatioConstraint") and c:GetAttribute("FW_Owned") then c:Destroy() end
+		if c:IsA("UISizeConstraint") and c.Name=="FTB_DesignSizeLimit" and c:GetAttribute("FW_Owned") then c:Destroy() end
 	end
 	local scr = bp.screen
 	local hasScreen = type(scr) == "table" and type(scr.w) == "number" and type(scr.h) == "number"
 		and scr.w > 0 and scr.h > 0
 	root.AnchorPoint = Vector2.new(0.5, 0.5)
+	root:SetAttribute("FTB_SizingMode", bp.sizingMode or "scale")
+	if bp.sizingMode == "offset" then
+		local ref = hasScreen and scr or bp.canvas
+		local exact = placementMode == "full" and hasScreen and type(bp.place) == "table"
+		local px = exact and tonumber(bp.place.x) or ref.w / 2
+		local py = exact and tonumber(bp.place.y) or ref.h / 2
+		root.Position = UDim2.fromOffset(px or ref.w / 2, py or ref.h / 2)
+		root.Size = UDim2.fromOffset(bp.canvas.w, bp.canvas.h)
+		return nil
+	end
 	local aspect = Instance.new("UIAspectRatioConstraint")
 	aspect.AspectRatio = bp.canvas.w / math.max(bp.canvas.h, 1)
 	aspect:SetAttribute("FW_Owned", true)
-	if placementMode == "full" and hasScreen then
+	if bp.sizingMode == "scale" then
+		-- The selected artboard is its own reference when exported on its own.
+		-- Nested panels use their actual artboard, never an unrelated 1920x1080.
+		local ref = hasScreen and scr or bp.canvas
+		local exact = placementMode == "full" and hasScreen and type(bp.place) == "table"
+		local px = exact and tonumber(bp.place.x) or ref.w / 2
+		local py = exact and tonumber(bp.place.y) or ref.h / 2
+		root.Position = UDim2.fromScale((px or ref.w / 2) / ref.w, (py or ref.h / 2) / ref.h)
+		root.Size = UDim2.fromScale(bp.canvas.w / ref.w, bp.canvas.h / ref.h)
+		if bp.layoutPolicy=="constraints" then aspect:Destroy();return nil end
+		if bp.layoutPolicy=="design" then
+			local limit=Instance.new("UISizeConstraint");limit.Name="FTB_DesignSizeLimit";limit:SetAttribute("FW_Owned",true);limit.MaxSize=Vector2.new(bp.canvas.w,bp.canvas.h);limit.Parent=root
+		end
+		aspect.AspectType = Enum.AspectType.FitWithinMaxSize
+	elseif placementMode == "full" and hasScreen then
 		-- World / Exact: `place` is the design's CENTRE within the artboard; anchor 0.5
 		-- keeps render-bounds and rotation consistent. build() already set root.Rotation.
 		local px = (type(bp.place) == "table" and tonumber(bp.place.x)) or 0
@@ -1257,6 +1346,7 @@ end
 -- anchored or spills through a UIScale above Roblox's 100px TextSize limit.
 -- Mirrored into the generated TextScaler: it only runs when geometry changes.
 function fwGradientAnchor(d)
+	if d:GetAttribute("FTB_MotionFlow") then return end
 	local grads = {}
 	for _, c in ipairs(d:GetChildren()) do
 		if c:IsA("UIGradient") and d:GetAttribute("FigmaFlow") == nil then grads[#grads + 1] = c
@@ -1438,6 +1528,8 @@ function stampDesign(screen, root, w, h) -- global, like attachScaler: the main 
 			host:SetAttribute("BB_DesignH", h)
 			host:SetAttribute("BB_DesignW", w)
 			host:SetAttribute("BB_TextFactor", TEXT_SIZE_FACTOR)
+			host:SetAttribute("FTB_SizingMode", useScale and "scale" or "offset")
+			host:SetAttribute("FTB_LayoutPolicy", FTB_LayoutPolicy)
 		end
 	end
 end
@@ -1495,6 +1587,8 @@ local function reconcileScreen(screen, bp)
 		reconcileChildren(rootSpec, replacement, screen, myW, myH, stat)
 		restoreDeveloperAttachments(replacement, developerAttachments)
 		stampDesign(screen, replacement, w, h)
+		FTBMotionInstaller.Install(screen, replacement, bp)
+		FTBPolishInstaller.Install(screen, replacement, bp)
 		attachScaler(screen)
 		Selection:Set({ replacement })
 		return ("Synced — root rebuilt %s → %s; %d updated, %d added, %d removed. Scripts and unmanaged children were kept; Framewisp-owned properties now match Figma."):format(
@@ -1527,6 +1621,8 @@ local function reconcileScreen(screen, bp)
 	local myH = (p.Size and p.Size.h) or h
 	reconcileChildren(rootSpec, existingRoot, screen, myW, myH, stat)
 	restoreDeveloperAttachments(existingRoot, developerAttachments)
+	FTBMotionInstaller.Install(screen, existingRoot, bp)
+	FTBPolishInstaller.Install(screen, existingRoot, bp)
 
 	-- Re-run editor-side scaling so any changed/added text sizes correctly, and
 	-- keep the design selected for the user.
@@ -1663,9 +1759,11 @@ function attachScaler(screen)
 	-- layout accumulates its own steps, and rounding each gap down walked the last
 	-- column off the design by a pixel per column.
 	function gridGeometry(d, k, kx, smScale)
+		if d:GetAttribute("FTB_DynamicLayout") then return end
 		if d:IsA("UIPadding") and d:GetAttribute("FigmaPadL") ~= nil then
-			local gs = gridRatio(d.Parent, kx, smScale)
+			local gs = d:GetAttribute("FTB_LayoutPolicy")=="constraints" and 1 or gridRatio(d.Parent, kx, smScale)
 			d.PaddingLeft = UDim.new(0, (d:GetAttribute("FigmaPadL") or 0) * gs)
+			d.PaddingRight = UDim.new(0, (d:GetAttribute("FigmaPadR") or 0) * gs)
 			d.PaddingTop = UDim.new(0, (d:GetAttribute("FigmaPadT") or 0) * gs)
 			d.PaddingBottom = UDim.new(0, (d:GetAttribute("FigmaPadB") or 0) * gs)
 			return
@@ -1996,14 +2094,15 @@ function attachScaler(screen)
 		-- text (render transform x TextSize). Solve against the UNSCALED size.
 		local sm = root:FindFirstChild("FW_Scale") or root:FindFirstChild("FramewispSmooth") or root:FindFirstChild("FWActScale")
 		local smScale = (sm and sm:IsA("UIScale") and sm.Scale > 0) and sm.Scale or 1
-		local k = root.AbsoluteSize.Y / designH / smScale
+		local fluid = screen:GetAttribute("FTB_LayoutPolicy")=="constraints"
+		local k = fluid and 1 or root.AbsoluteSize.Y / designH / smScale
 		if k <= 0 then return end
 		-- A datamodel that is not being rendered reports a 1x1 viewport while its
 		-- GUIs keep a stale, collapsed AbsoluteSize. Writing geometry from that
 		-- is how a Play session ended up with cards a third of their size.
 		if not fwRenders() then return end
 		if root.AbsoluteSize.X < 2 or root.AbsoluteSize.Y < 2 then return end
-		local kx = (type(designW) == "number" and designW > 0) and root.AbsoluteSize.X / designW / smScale or k
+		local kx = fluid and 1 or ((type(designW) == "number" and designW > 0) and root.AbsoluteSize.X / designW / smScale or k)
 		local exact, fallback = 0, 0
 		local transient = false
 		for _, d in ipairs(root:GetDescendants()) do
@@ -2557,6 +2656,7 @@ local function ensureRuntime(screen, root, initializeTabs, freeImport, bbEmbed)
 local TextService = game:GetService("TextService")
 local gui = script.Parent
 function fwGradientAnchor(d)
+	if d:GetAttribute("FTB_MotionFlow") then return end
 	local grads = {}
 	for _, c in ipairs(d:GetChildren()) do
 		if c:IsA("UIGradient") and d:GetAttribute("FigmaFlow") == nil then grads[#grads + 1] = c
@@ -2851,9 +2951,11 @@ local function gridRatio(cells, fallback, smScale)
 end
 
 function gridGeometry(d, k, kx, smScale)
+		if d:GetAttribute("FTB_DynamicLayout") then return end
 	if d:IsA("UIPadding") and d:GetAttribute("FigmaPadL") ~= nil then
-		local gs = gridRatio(d.Parent, kx, smScale)
+		local gs = d:GetAttribute("FTB_LayoutPolicy")=="constraints" and 1 or gridRatio(d.Parent, kx, smScale)
 		d.PaddingLeft = UDim.new(0, (d:GetAttribute("FigmaPadL") or 0) * gs)
+		d.PaddingRight = UDim.new(0, (d:GetAttribute("FigmaPadR") or 0) * gs)
 		d.PaddingTop = UDim.new(0, (d:GetAttribute("FigmaPadT") or 0) * gs)
 		d.PaddingBottom = UDim.new(0, (d:GetAttribute("FigmaPadB") or 0) * gs)
 		return
@@ -3100,11 +3202,12 @@ function apply()
 		smHooked = sm
 		sm:GetPropertyChangedSignal("Scale"):Connect(smRerun) -- solved mid-tween = a size compensating a scale that finished at 1
 	end
-	local k = root.AbsoluteSize.Y / designH / smScale
+	local fluid = gui:GetAttribute("FTB_LayoutPolicy")=="constraints"
+	local k = fluid and 1 or root.AbsoluteSize.Y / designH / smScale
 	if k <= 0 then return end
 	if not fwRenders() then return end
 	if root.AbsoluteSize.X < 2 or root.AbsoluteSize.Y < 2 then return end
-	local kx = (type(designW) == "number" and designW > 0) and root.AbsoluteSize.X / designW / smScale or k
+	local kx = fluid and 1 or ((type(designW) == "number" and designW > 0) and root.AbsoluteSize.X / designW / smScale or k)
 	local transient = false
 	local nExact, nFallback = 0, 0
 	local measured = false
@@ -3530,6 +3633,7 @@ local function voice(template)
 end
 
 local function wire(btn)
+	if btn:GetAttribute("FTB_MotionOwned") then return end
 	if wired[btn] then return end
 	wired[btn] = true
 
@@ -11267,7 +11371,7 @@ local function watchImages(root)
 	end)
 end
 
-local function importByCode(code, liveRequest)
+local function importByCodeUnsafe(code, liveRequest, beginTransaction)
 	local bp
 	if not liveRequest and type(code) == "string" and code:match("^%s*{") then
 		local okJ, decoded = pcall(function() return HttpService:JSONDecode(code) end)
@@ -11275,7 +11379,9 @@ local function importByCode(code, liveRequest)
 			return false, "Invalid Blueprint JSON pasted."
 		end
 		bp = decoded
-		code = tostring(bp.code or (bp.root and bp.root.name) or "MANUAL"):gsub("[^A-Za-z0-9_-]", ""):upper()
+		local identity=tostring(bp.documentKey or "manual")..":"..tostring(bp.root and bp.root.attributes and bp.root.attributes.FigmaNodeId or bp.root and bp.root.name or "MANUAL")
+		local hash=5381;for i=1,#identity do hash=(hash*33+identity:byte(i))%4294967296 end
+		code = tostring(bp.code or ("JSON_"..string.format("%08x",hash))):gsub("[^A-Za-z0-9_-]", ""):upper()
 		if code == "" then code = "MANUAL" end
 	else
 		local url = liveRequest and (BACKEND_URL .. "/live/transfer/" .. code .. "?rev=" .. tostring(liveRequest.rev) .. "&receiverId=" .. liveRequest.receiverId)
@@ -11316,6 +11422,21 @@ local function importByCode(code, liveRequest)
 		or type(bp.canvas.w) ~= "number" or type(bp.canvas.h) ~= "number" then
 		return false, "Bad blueprint (missing root/canvas)"
 	end
+	if bp.sizingMode ~= nil and bp.sizingMode ~= "scale" and bp.sizingMode ~= "offset" then
+		return false, "Unsupported sizing mode. Choose Scale or Offset in the Figma exporter."
+	end
+	if bp.sizingMode == "offset" and bp.root.attributes and bp.root.attributes.FigmaBillboard ~= nil then
+		return false, "BillboardGui requires Scale sizing. Choose Scale in the Figma exporter."
+	end
+	useScale = bp.sizingMode ~= "offset"
+	if bp.layoutPolicy~=nil and bp.layoutPolicy~="fit" and bp.layoutPolicy~="design" and bp.layoutPolicy~="constraints" then return false,"Unsupported layout policy" end
+	FTB_LayoutPolicy = useScale and (bp.layoutPolicy or "fit") or "fit"
+	FTB_ExplicitSizing = bp.sizingMode ~= nil
+	do local valid,reason=FTBImportContract.Validate(bp);if not valid then return false,tostring(reason) end end
+	do
+		local valid, reason = FTBMotionInstaller.Validate(bp)
+		if not valid then return false, reason end
+	end
 	if type(bp.warnings) == "table" then
 		for _, w in ipairs(bp.warnings) do
 			warn("[Framewisp] Conversion warning: " .. tostring(w.detail or w.code or "unknown"))
@@ -11330,6 +11451,7 @@ local function importByCode(code, liveRequest)
 	if not liveRequest then lastImportRev = tonumber(bp.rev) end
 
 	-- _surface: the design renders on a Part's face, so its host is a SurfaceGui.
+	beginTransaction(bp)
 	-- Decided from the blueprint up front: Live Sync must not diff a surface design
 	-- into a screen host (or back) — a change of host class means a fresh build.
 	local rootAttrs = type(bp.root.attributes) == "table" and bp.root.attributes or {}
@@ -11338,7 +11460,7 @@ local function importByCode(code, liveRequest)
 	-- Live Sync: if this code is already imported and Sync is on, diff into the
 	-- existing tree instead of building a duplicate — the developer keeps their
 	-- scripts and hand-added children. Only touch a genuine Framewisp import.
-	if syncMode then
+	if (syncMode or bp.importPolicy=="merge" or bp.importPolicy=="replace" or bp.importPolicy=="cancel") and bp.importPolicy~="keepBoth" then
 		-- Find the existing import by its FW_Code ATTRIBUTE, not its name: the
 		-- whole identity model (placeHasTarget) keys off FW_Code, and a developer
 		-- who renames the ScreenGui must still be reconciled into — not have a
@@ -11354,6 +11476,7 @@ local function importByCode(code, liveRequest)
 		-- fresh (the old host stays in StarterGui and is reported as an earlier import).
 		if existing and existing:IsA("SurfaceGui") ~= wantSurface then existing = nil end
 		if existing then
+			if bp.importPolicy=="cancel" then return false,"Import cancelled: matching UI already exists." end
 			if liveRequest and existing:GetAttribute("FW_LiveRev") == liveRequest.rev then
 				return true, "This Live revision is already applied."
 			end
@@ -11385,7 +11508,7 @@ local function importByCode(code, liveRequest)
 				-- feature exists to prevent. Stop instead: the original tree is still
 				-- present (partially updated) and recoverable, and nothing is duplicated.
 				warn("[Framewisp] Live Sync error: " .. tostring(summary))
-				return false, "Live Sync hit an error and stopped to protect your scene — nothing was duplicated (details in Output). To force a clean import, delete the '" .. existing.Name .. "' ScreenGui, then import again."
+				return false, "Reconcile failed: " .. tostring(summary)
 			end
 			-- ok3 == true but summary == nil: the existing ScreenGui had no design root
 			-- (not a real import) — fall through and build a fresh copy.
@@ -11394,6 +11517,11 @@ local function importByCode(code, liveRequest)
 
 	local screen = Instance.new(wantSurface and "SurfaceGui" or "ScreenGui")
 	screen.Name = liveRequest and ("Framewisp_Live_" .. tostring(bp.root.name or "Design")) or ("Framewisp_" .. code)
+	if bp.importPolicy=="keepBoth" then
+		local base=screen.Name;local count=2
+		while StarterGui:FindFirstChild(screen.Name)do screen.Name=base.."_Copy"..count;count+=1 end
+		screen:SetAttribute("FTB_Copy",true)
+	end
 	screen.ResetOnSpawn = false
 	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	-- Without this the gui's basis is the viewport MINUS the Roblox topbar, so
@@ -11698,10 +11826,15 @@ local function importByCode(code, liveRequest)
 			.. " — move, rotate or resize it (keep its shape) and the UI follows. The SurfaceGui stays in StarterGui, so buttons, hovers and effects work in game."
 	end
 	stampDesign(screen, root, bp.canvas.w, bp.canvas.h)
+	FTBMotionInstaller.Install(screen, root, bp)
+	FTBPolishInstaller.Install(screen, root, bp)
 	-- Live Sync anchors: FW_Owned marks the whole import as Framewisp-built, FW_Code
 	-- ties this ScreenGui back to its source design so a re-import can find and diff it.
 	screen:SetAttribute("FW_Owned", true)
-	if liveRequest then
+	if bp.importPolicy=="keepBoth" then
+		screen:SetAttribute("FTB_SourceCode",code)
+		screen:SetAttribute("FW_Code",code.."_COPY_"..HttpService:GenerateGUID(false))
+	elseif liveRequest then
 		screen:SetAttribute("FW_LiveTransfer", code)
 	else
 		screen:SetAttribute("FW_Code", code)
@@ -11972,6 +12105,31 @@ local function importByCode(code, liveRequest)
 	return true, "Done! Imported into StarterGui. [plugin " .. FW_BUILD .. " · exporter " .. tostring(bp.exporter or "?") .. "]" .. (note ~= "" and (" " .. note) or "")
 		.. (placeNote and (" " .. placeNote) or "") .. liveNote .. warningNote .. visibilityNote(root)
 end
+
+-- One undo transaction covers the synchronous build/reconcile pass.
+local function importByCode(code, liveRequest)
+ if FTBImportBusy then return false,"Another FigtoBlox import is active." end
+ FTBImportBusy=true
+ local history=game:GetService("ChangeHistoryService")
+ local recording,payload
+ local ran,ok,message=pcall(importByCodeUnsafe,code,liveRequest,function(bp)
+  payload=bp
+  recording=history:TryBeginRecording("FigtoBlox import", "Import "..tostring(bp.root.name))
+  assert(recording,"Studio could not start an undo transaction. Finish the active edit and retry.")
+ end)
+ local transactionError
+ if recording then
+  local finished,err=pcall(function()history:FinishRecording(recording,ran and ok and Enum.FinishRecordingOperation.Commit or Enum.FinishRecordingOperation.Cancel)end)
+  if not finished then transactionError="Undo transaction failed; inspect the scene before retrying: "..tostring(err) end
+ end
+ FTBImportBusy=false
+ if transactionError then return false,transactionError end
+ if not ran then return false,(recording and "Import rolled back: " or "Import stopped: ")..tostring(ok) end
+ if not ok and recording then return false,"Import rolled back: "..tostring(message) end
+ if ok and payload then pcall(FTBAssets.Record,payload) end
+ return ok,message
+end
+FTBAssets.Setup(plugin,importByCode)
 
 -- ===================================================================== ui
 
@@ -12921,7 +13079,7 @@ end
 -- The scoped controller avoids adding permanent main-chunk Luau registers.
 do
 local liveTok = plugin:GetSetting("fw_livetoken")
-if type(liveTok) ~= "string" or not liveTok:match("^%x+$") then liveTok = "f1670b10x00000000000000000000000" end
+if type(liveTok) ~= "string" or not liveTok:match("^%x+$") then liveTok = "f1670b10000000000000000000000000" end
 local liveOn = liveTok ~= nil and plugin:GetSetting("fw_liveon") ~= false
 local liveSeq, liveGen = 0, 0
 local receiverId = HttpService:GenerateGUID(false):gsub("[^A-Za-z0-9_-]", "")

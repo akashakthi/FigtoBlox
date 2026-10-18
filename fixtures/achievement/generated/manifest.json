@@ -1,0 +1,105 @@
+{
+  "backdrop-v1.png": {
+    "width": 1672,
+    "height": 941,
+    "sha256": "18e7695896f89b50cb0d111a116e2e353e6564060395c83677c49741c5b548ca",
+    "bytes": 1547424,
+    "kind": "AI-generated from visual reference; not a screenshot crop"
+  },
+  "book-frame-v1.png": {
+    "width": 1434,
+    "height": 1097,
+    "sha256": "be81a0bb44c023fa28ba2fb8e2fe1065ab904a299b37738cadd090e8ffded3e9",
+    "bytes": 494209,
+    "kind": "AI-generated from visual reference; not a screenshot crop",
+    "alphaBounds": [
+      24,
+      49,
+      1409,
+      1063
+    ]
+  },
+  "icons-v1.png": {
+    "width": 1254,
+    "height": 1254,
+    "sha256": "137e9ef477b79c175276152f1ac0a6ba5de9502289ce77b65ca97a047a93756f",
+    "bytes": 1347584,
+    "kind": "AI-generated from visual reference; not a screenshot crop",
+    "alphaBounds": [
+      49,
+      80,
+      1181,
+      1185
+    ],
+    "cellSize": 418,
+    "cells": [
+      [
+        49,
+        80,
+        418,
+        386
+      ],
+      [
+        0,
+        81,
+        333,
+        389
+      ],
+      [
+        70,
+        80,
+        322,
+        390
+      ],
+      [
+        88,
+        54,
+        381,
+        377
+      ],
+      [
+        76,
+        73,
+        343,
+        356
+      ],
+      [
+        47,
+        48,
+        345,
+        378
+      ],
+      [
+        90,
+        14,
+        373,
+        349
+      ],
+      [
+        71,
+        57,
+        347,
+        329
+      ],
+      [
+        50,
+        40,
+        339,
+        344
+      ]
+    ]
+  },
+  "medal-v1.png": {
+    "width": 1254,
+    "height": 1254,
+    "sha256": "83ed75d898c12c97e5845b2f4203e072e9a32af13e958d3a248635ea3f94cc1d",
+    "bytes": 1274662,
+    "kind": "AI-generated from visual reference; not a screenshot crop",
+    "alphaBounds": [
+      167,
+      122,
+      1088,
+      1083
+    ]
+  }
+}

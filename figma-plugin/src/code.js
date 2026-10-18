@@ -5,6 +5,16 @@
 // ============================================================================
 
 figma.showUI(__html__, { width: 420, height: 640, themeColors: true });
+let exportSizingMode = "scale";
+let exportLayoutPolicy = "fit";
+const exporterSessionId='fs_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+function documentContext(){
+  let localId=figma.root?.getPluginData?.('figtoblox_document_id');
+  if(!figma.fileKey&&!localId){localId=Date.now().toString(36)+'_'+Math.random().toString(36).slice(2);figma.root?.setPluginData?.('figtoblox_document_id',localId);}
+  return {sessionId:exporterSessionId,documentKey:figma.fileKey||(localId?'local:'+localId:figma.root.name),fileName:figma.root.name};
+}
+function verifyDocument(key){const c=documentContext();if(key&&key!==c.documentKey&&key!==c.fileName)throw Error('Figma document mismatch: '+c.documentKey);}
+if(typeof setInterval==='function')setInterval(()=>figma.ui.postMessage({type:'BRIDGE_TICK'}),1500);
 
 // 42 Roblox Bundled Font Mapping Table
 const ROBLOX_FONT_MAP = {
@@ -116,6 +126,9 @@ function parseLayerTags(rawName, overrideMode) {
     isTextBox: overrideMode === "textbox",
     isGrid: false,
     isList: false,
+    exclude: overrideMode === "exclude",
+    classOverride: ({frame:"Frame",canvas:"CanvasGroup",viewport:"ViewportFrame",textlabel:"TextLabel",imagebutton:"ImageButton",imagelabel:"ImageLabel",textbutton:"TextButton"})[overrideMode],
+    gray: false,
     action: null,
     target: null,
     bind: null,
@@ -134,6 +147,16 @@ function parseLayerTags(rawName, overrideMode) {
     else if (tag === "textbox" || tag === "input") tags.isTextBox = true;
     else if (tag === "grid") tags.isGrid = true;
     else if (tag === "list") tags.isList = true;
+    else if (tag === "exclude" || tag === "ignore") tags.exclude = true;
+    else if (tag === "gray") tags.gray = true;
+    else if (tag === "uilist") tags.isList = true;
+    else if (tag === "uigrid") tags.isGrid = true;
+    else if (["scrollingframe","scrollx","scrolly"].includes(tag)) {tags.isScroll=true;tags.scrollAxis=tag==='scrollx'?'X':'Y';}
+    else if (tag === "imagebutton") {tags.isImage=true;tags.isButton=true;}
+    else if (tag === "imagelabel") tags.isImage=true;
+    else if (tag === "textbutton") tags.isButton=true;
+    else if (tag === "viewportframe" || tag === "vpf") tags.classOverride="ViewportFrame";
+    else if (tag === "canvasgroup" || tag === "canvas") tags.classOverride="CanvasGroup";
     else if (tag === "panel" || tag === "modal") tags.action = "panel";
     else if (tag === "close" || tag === "exit") tags.action = "close";
     else if (tag === "tab") tags.action = "tab";
@@ -293,7 +316,7 @@ function extractModifiers(node, tags, isTextNode) {
   const strokes = getVisibleStrokes(node);
   const strokeWeight = typeof node.strokeWeight === "number" ? node.strokeWeight : 0;
   if (strokes.length > 0 && strokeWeight > 0) {
-    const firstStroke = strokes[0];
+    for (const firstStroke of (isTextNode ? strokes.slice(0, 1) : strokes)) {
     const strokeAlign = node.strokeAlign || "INSIDE";
     const borderPos =
       strokeAlign === "INSIDE" ? "Inner" : strokeAlign === "OUTSIDE" ? "Outer" : "Center";
@@ -317,6 +340,7 @@ function extractModifiers(node, tags, isTextNode) {
       if (sGrad) strokeMod.modifiers = [sGrad];
     }
     modifiers.push(strokeMod);
+    }
   }
 
   // 4. UIShadow (from DROP_SHADOW or INNER_SHADOW effect)
@@ -349,61 +373,7 @@ function extractModifiers(node, tags, isTextNode) {
     }
   }
 
-  // 5. Auto Layout / List / Grid Modifiers
-  if (tags.isList || ("layoutMode" in node && (node.layoutMode === "HORIZONTAL" || node.layoutMode === "VERTICAL") && tags.useNativeLayout)) {
-    const isH = node.layoutMode === "HORIZONTAL";
-    const gap = node.itemSpacing || 0;
-    const axisLen = Math.max(1, isH ? node.width : node.height);
-    modifiers.push({
-      className: "UIListLayout",
-      properties: {
-        FigmaListDir: isH ? "H" : "V",
-        FigmaListAlign:
-          node.counterAxisAlignItems === "CENTER"
-            ? "Center"
-            : node.counterAxisAlignItems === "MAX"
-            ? "End"
-            : "Start",
-        FigmaGap: round2(gap),
-        FigmaGapS: round2(gap / axisLen),
-      },
-    });
-  }
-
-  if (tags.isGrid) {
-    const kids = "children" in node ? node.children.filter((c) => c.visible !== false) : [];
-    const firstKid = kids[0];
-    const cellW = firstKid ? Math.round(firstKid.width) : 100;
-    const cellH = firstKid ? Math.round(firstKid.height) : 100;
-    const gap = node.itemSpacing || 12;
-    const cols = Math.max(1, Math.floor((node.width + gap) / Math.max(1, cellW + gap)));
-    modifiers.push({
-      className: "UIGridLayout",
-      properties: {
-        Cols: cols,
-        FigmaCellW: cellW,
-        FigmaCellH: cellH,
-        FigmaGapX: gap,
-        FigmaGapY: gap,
-        FigmaWinW: Math.round(node.width),
-      },
-    });
-  }
-
-  if (
-    (tags.isList || tags.isGrid) &&
-    ("paddingLeft" in node) &&
-    (node.paddingLeft > 0 || node.paddingTop > 0 || node.paddingBottom > 0)
-  ) {
-    modifiers.push({
-      className: "UIPadding",
-      properties: {
-        FigmaPadL: Math.round(node.paddingLeft || 0),
-        FigmaPadT: Math.round(node.paddingTop || 0),
-        FigmaPadB: Math.round(node.paddingBottom || 0),
-      },
-    });
-  }
+  modifiers.push(...ftbLayoutModifiers(node, tags));
 
   return modifiers;
 }
@@ -428,11 +398,27 @@ function getRelativeGeometry(node, parent) {
   };
 }
 
+// Figma clips a descendant export to its ancestors, including offscreen scroll rows.
+// Isolate artwork on a temporary page-level clone; retain the source node and its ID.
+async function exportArtworkPng(node,settings){
+  if(typeof node.clone!=='function'||!figma.currentPage?.appendChild)return node.exportAsync(settings);
+  const copy=node.clone();
+  try{
+    figma.currentPage.appendChild(copy);copy.rotation=0;copy.x=100000;copy.y=100000;copy.visible=true;
+    if(settings.captureBounds&&copy.absoluteRenderBounds&&copy.absoluteBoundingBox){const r=copy.absoluteRenderBounds,b=copy.absoluteBoundingBox;Object.assign(settings.captureBounds,{x:r.x-b.x,y:r.y-b.y,w:r.width,h:r.height});}
+    const options={...settings,useAbsoluteBounds:false};delete options.captureBounds;
+    return await copy.exportAsync(options);
+  }
+  finally{copy.remove();}
+}
+
 // Convert a single Figma node (recursively) into a Blueprint node spec
-async function convertNode(node, parent, ctx, zIndexCounter) {
+async function convertBaseNode(node, parent, ctx, zIndexCounter) {
   const overrideMode = node.getPluginData("figtoblox_override") || "auto";
   const { displayName, tags } = parseLayerTags(node.name, overrideMode);
-  const geom = getRelativeGeometry(node, parent);
+  if (FTBExportPolicy.layout(node,tags).scroll) tags.isScroll = true;
+  if (overrideMode === "auto" && !tags.isButton && ((node.reactions || []).some(r=>r.trigger?.type==='ON_CLICK') || /(?:^|[ _-])(button|btn|claim|close|submit|confirm|cancel)(?:$|[ _-])/i.test(node.name))) tags.isButton = true;
+  const geom = FTBExportPolicy.geometry(node);
   const fills = getVisibleFills(node);
   const solidFill = fills.find((f) => f.type === "SOLID");
   const gradFill = fills.find((f) => f.type === "GRADIENT_LINEAR");
@@ -445,15 +431,34 @@ async function convertNode(node, parent, ctx, zIndexCounter) {
     node.children.every((c) => isVectorLikeNode(c));
 
   const shouldBakeAsImage =
-    tags.isImage ||
+    tags.isImage || tags.gray ||
+    ftbRequiresGroupRaster(node) ||
     isVectorLikeNode(node) ||
-    Boolean(imgFill) ||
+    (Boolean(imgFill) && !(node.children || []).length) ||
+    (node.type !== "TEXT" && ftbAppearance(node).length > 0 && !(node.children || []).length) ||
     (ctx.mode !== "editable" && childrenAllVectors);
 
   const attributes = {
     FigmaNodeId: node.id,
     ...tags.effects,
   };
+  const motionData = node.getPluginData("figtoblox_motion");
+  if (motionData) {
+    try {
+      const motions = FigtoBloxMotion.validateList(JSON.parse(motionData), node.id);
+      ctx.motions = ctx.motions || [];
+      ctx.motions.push(...motions);
+      if (motions.length) {
+        attributes.FTB_MotionOwned = true;
+        for (const key of ["FigmaSpin", "FigmaFloat", "FigmaShiny", "FigmaGlint", "FigmaFlow", "FigmaDrift", "FigmaPulse", "FigmaPop", "FigmaGleam", "FigmaSmooth"]) delete attributes[key];
+      }
+    } catch (err) { ctx.warnings.push({code: "INVALID_MOTION", severity: "error", nodeId: node.id, detail: err.message}); }
+  }
+  const resourceData = node.getPluginData("figtoblox_resource");
+  if (resourceData) {
+    try { ctx.resources = ctx.resources || []; ctx.resources.push({nodeId: node.id, ...JSON.parse(resourceData)}); }
+    catch { ctx.warnings.push({code: "INVALID_RESOURCE_METADATA", nodeId: node.id, detail: "Resource attribution is invalid."}); }
+  }
   if (tags.action) attributes.FigmaAction = tags.action;
   if (tags.target) attributes.FigmaTarget = tags.target;
   if (tags.bind) attributes.FigmaBind = tags.bind;
@@ -465,13 +470,17 @@ async function convertNode(node, parent, ctx, zIndexCounter) {
     Visible: node.visible !== false,
     ZIndex: zIndexCounter,
   };
+  if (geom.anchor) properties.AnchorPoint=geom.anchor;
+  properties.Constraints = {x: node.constraints?.horizontal || "MIN", y: node.constraints?.vertical || "MIN"};
+  if (node.layoutSizingHorizontal === "FILL") properties.Constraints.x = "STRETCH";
+  if (node.layoutSizingVertical === "FILL") properties.Constraints.y = "STRETCH";
 
-  if ("rotation" in node && Math.abs(node.rotation) > 0.01) {
-    properties.Rotation = round2(-node.rotation); // Roblox rotation is clockwise, Figma is counter-clockwise
+  if (Math.abs(geom.rotation) > 0.01) {
+    properties.Rotation = round2(geom.rotation);
   }
 
   // Case 1: Raster / Baked Image Node -> ImageLabel or ImageButton
-  if (shouldBakeAsImage && node.type !== "TEXT") {
+  if (shouldBakeAsImage && (node.type !== "TEXT" || tags.isImage)) {
     const className = tags.isButton ? "ImageButton" : "ImageLabel";
     properties.BackgroundTransparency = 1;
     properties.ScaleType = "Fit";
@@ -479,18 +488,22 @@ async function convertNode(node, parent, ctx, zIndexCounter) {
 
     const placeholderKey = `__FIGTOBLOX_IMG_${node.id.replace(/[^a-zA-Z0-9]/g, "_")}__`;
     properties.Image = placeholderKey;
+    const renderBounds=ftbRenderBounds(node);
 
     if (ctx.exportImages) {
       try {
-        const pngBytes = await node.exportAsync({
+        const pngBytes = await exportArtworkPng(node,{
           format: "PNG",
           constraint: { type: "SCALE", value: ctx.exportScale || 2 },
+          captureBounds:renderBounds,
         });
         const hash = hashBytes(pngBytes);
         ctx.images[placeholderKey] = {
           nodeId: node.id,
           name: displayName,
           hash,
+          tintMask: tags.gray,
+          cleanEdges: true,
           base64: figma.base64Encode(pngBytes),
         };
       } catch (err) {
@@ -505,14 +518,16 @@ async function convertNode(node, parent, ctx, zIndexCounter) {
     } else {
       ctx.imageCount += 1;
     }
+    if(tags.gray){const tint=solidFill?.color||getVisibleStrokes(node)[0]?.color;if(tint)properties.ImageColor3=rgb255(tint);}
 
-    return {
+    return ftbRasterHolder({
       name: displayName,
       className,
       properties,
       attributes,
-      modifiers: tags.isImage ? [] : extractModifiers(node, tags, false),
-    };
+      // Appearance is already in the PNG; duplicating strokes/shadows changes it.
+      modifiers: ftbLayoutModifiers(node,tags).filter(m=>m.className==='UIFlexItem'),
+    },node,renderBounds);
   }
 
   // Case 2: Text Node -> TextLabel, TextButton, or TextBox
@@ -571,7 +586,11 @@ async function convertNode(node, parent, ctx, zIndexCounter) {
     }
 
     attributes.FigmaFontSize = round2(fontSize);
-    if (!rawText.includes("\n")) {
+    // A fixed text box is not the glyph advance. Passing its width makes the
+    // importer expand short labels to fill the box and clip vertically.
+    // Zero also resets width metadata from earlier exports during Live Sync.
+    attributes.FigmaTextW = 0;
+    if (!rawText.includes("\n") && node.textAutoResize === "WIDTH_AND_HEIGHT") {
       attributes.FigmaTextW = round2(geom.w);
     }
 
@@ -585,7 +604,7 @@ async function convertNode(node, parent, ctx, zIndexCounter) {
   }
 
   // Case 3: Container / Frame / Group / Component / Shape -> Frame, ScrollingFrame, CanvasGroup, TextButton
-  let className = "Frame";
+  let className = tags.classOverride || "Frame";
   if (tags.isScroll) {
     className = "ScrollingFrame";
   } else if (tags.isButton) {
@@ -596,6 +615,7 @@ async function convertNode(node, parent, ctx, zIndexCounter) {
     className = "CanvasGroup";
     properties.GroupTransparency = round2(1 - node.opacity);
   }
+  if(className==='CanvasGroup')properties.GroupTransparency=round2(1-(node.opacity??1));
 
   if (solidFill) {
     properties.BackgroundColor3 = rgb255(solidFill.color);
@@ -618,9 +638,9 @@ async function convertNode(node, parent, ctx, zIndexCounter) {
     let childZ = 1;
     let maxRight = geom.w;
     let maxBottom = geom.h;
-    for (let i = 0; i < node.children.length; i++) {
-      const child = node.children[i];
-      const childSpec = await convertNode(child, node, ctx, childZ++);
+    const converted = await ftbConvertChildren(node, ctx);
+    for (let i = 0; i < converted.length; i++) {
+      const childSpec = converted[i];
       if (childSpec) {
         childSpec.properties.LayoutOrder = i + 1;
         childrenSpecs.push(childSpec);
@@ -654,20 +674,33 @@ async function convertNode(node, parent, ctx, zIndexCounter) {
 
 // Build complete Blueprint from current Figma selection
 async function buildBlueprintFromSelection(options = {}) {
+  const layoutPolicy=options.layoutPolicy||exportLayoutPolicy;
+  if (!["fit","design","constraints"].includes(layoutPolicy)) return {ok:false,error:"Unknown layout policy."};
+  const sizingMode = options.sizingMode || exportSizingMode;
+  if (sizingMode !== "scale" && sizingMode !== "offset") {
+    return {ok: false, error: "Sizing mode harus scale atau offset."};
+  }
   const selection = figma.currentPage.selection;
-  if (!selection || selection.length === 0) {
+  if (!options.nodeId && (!selection || selection.length === 0)) {
     return {
       ok: false,
       error: "Pilih minimal satu Frame / Component / Group di kanvas Figma terlebih dahulu.",
     };
   }
 
-  const target = selection[0];
+  const target = options.nodeId ? await figma.getNodeByIdAsync(options.nodeId) : selection[0];
+  if (!target || !("width" in target) || !("height" in target)) {
+    return { ok: false, error: "Node tujuan tidak ditemukan atau bukan layer visual." };
+  }
   const ctx = {
+    sizingMode,
+    layoutPolicy,
     mode: options.mode || "hybrid",
     exportImages: Boolean(options.exportImages),
     exportScale: Number(options.exportScale) || 2,
     images: {},
+    motions: [],
+    resources: [],
     imageCount: 0,
     warnings: [],
     nodeCount: 0,
@@ -682,6 +715,7 @@ async function buildBlueprintFromSelection(options = {}) {
   }
 
   const rootSpec = await convertNode(target, null, ctx, 1);
+  if(!rootSpec)return {ok:false,error:"Selected root is excluded from export.",excludedNodeId:target.id};
   // Root position normalized to (0,0) inside its own canvas; placement handled by screen/place
   rootSpec.properties.Position = { x: 0, y: 0 };
 
@@ -697,16 +731,24 @@ async function buildBlueprintFromSelection(options = {}) {
   const blueprint = {
     format: "framewisp-blueprint",
     schemaVersion: 1,
+    sizingMode,
+    layoutPolicy,
     rev: 1,
-    exporter: "figtoblox-1.0.0",
-    documentKey: figma.fileKey || figma.root.name || "local-figma",
+    exporter: "figtoblox-1.1.0-polish",
+    documentKey: documentContext().documentKey,
     canvas: {
       w: Math.max(1, Math.round(target.width || 100)),
       h: Math.max(1, Math.round(target.height || 100)),
     },
     warnings: ctx.warnings,
     root: rootSpec,
+    motionVersion: 1,
+    motions: ctx.motions,
+    resources: ctx.resources,
   };
+  if (ctx.motions.length > 128) return {ok: false, error: "Maksimal 128 motion per export."};
+  const invalidMotion = ctx.warnings.find(w => w.code === "INVALID_MOTION");
+  if (invalidMotion) return {ok: false, error: "Invalid motion on " + invalidMotion.nodeId + ": " + invalidMotion.detail};
 
   if (artboard && artboard.absoluteBoundingBox && target.absoluteBoundingBox) {
     const relCenterX =
@@ -730,11 +772,13 @@ async function buildBlueprintFromSelection(options = {}) {
     stats: {
       rootName: rootSpec.name,
       rootId: target.id,
+      sizingMode,
       canvasW: blueprint.canvas.w,
       canvasH: blueprint.canvas.h,
       totalNodes,
       imageCount: Object.keys(ctx.images).length || ctx.imageCount,
       warningCount: ctx.warnings.length,
+      motionCount: ctx.motions.length,
     },
   };
 }
@@ -848,12 +892,29 @@ async function buildFigmaFromStudioCapture(capture) {
 async function sendSelectionPreview(mode = "hybrid") {
   const res = await buildBlueprintFromSelection({
     mode,
+    sizingMode: exportSizingMode,
     exportImages: false,
   });
   figma.ui.postMessage({
     type: "SELECTION_PREVIEW",
     ...res,
   });
+}
+
+async function setNodeMotions(nodeId, motions) {
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node || !("width" in node)) throw new Error("Motion target tidak ditemukan.");
+  const normalized = FigtoBloxMotion.validateList(motions, node.id);
+  if (normalized.some(m => m.preset === "buttonScale") && !parseLayerTags(node.name, node.getPluginData("figtoblox_override")).tags.isButton) {
+    throw new Error("Button motion memerlukan layer _button atau override Button.");
+  }
+  if (normalized.some(m => m.preset === "flow") && !getVisibleFills(node).some(f => f.type === "GRADIENT_LINEAR")) throw new Error("Gradient flow memerlukan linear gradient pada layer.");
+  if (normalized.some(m => m.preset === "drift") && !hasImageFill(node)) throw new Error("Drift memerlukan artwork/image fill.");
+  if (normalized.some(m => ["slide", "float"].includes(m.preset)) && node.parent && ["HORIZONTAL", "VERTICAL"].includes(node.parent.layoutMode) && node.layoutPositioning !== "ABSOLUTE") {
+    throw new Error("Gunakan inner content frame untuk position motion di dalam Auto Layout.");
+  }
+  node.setPluginData("figtoblox_motion", normalized.length ? JSON.stringify(normalized) : "");
+  return normalized;
 }
 
 figma.on("selectionchange", () => {
@@ -864,25 +925,74 @@ figma.ui.onmessage = async (msg) => {
   if (!msg || typeof msg !== "object") return;
 
   if (msg.type === "INIT" || msg.type === "REFRESH_PREVIEW") {
+    figma.ui.postMessage({type:'DOCUMENT_CONTEXT',...documentContext()});
+    if (msg.type === "INIT") {
+      const savedSizingMode = await figma.clientStorage.getAsync("figtoblox_sizing_mode");
+      const savedPolicy = await figma.clientStorage.getAsync("figtoblox_layout_policy");
+      if (["fit","design","constraints"].includes(savedPolicy)) exportLayoutPolicy=savedPolicy;
+      if (savedSizingMode === "scale" || savedSizingMode === "offset") exportSizingMode = savedSizingMode;
+      figma.ui.postMessage({type: "EXPORT_SETTINGS", sizingMode: exportSizingMode, layoutPolicy:exportLayoutPolicy});
+    }
     await sendSelectionPreview(msg.mode || "hybrid");
-  } else if (msg.type === "EXPORT_FOR_BRIDGE" || msg.type === "EXPORT_FOR_JSON") {
+  } else if (msg.type === "SET_SIZING_MODE") {
+    if (msg.sizingMode !== "scale" && msg.sizingMode !== "offset") return;
+    exportSizingMode = msg.sizingMode;
+    if (["fit","design","constraints"].includes(msg.layoutPolicy)) exportLayoutPolicy=msg.layoutPolicy;
+    await figma.clientStorage.setAsync("figtoblox_sizing_mode", exportSizingMode);
+    await figma.clientStorage.setAsync("figtoblox_layout_policy", exportLayoutPolicy);
+    await sendSelectionPreview(msg.mode || "hybrid");
+  } else if (msg.type === "MOTION_PREVIEW" || msg.type === "SET_NODE_MOTIONS" || msg.type === "IMPORT_RESOURCE") {
+    try {
+      const root = await figma.getNodeByIdAsync(msg.rootId);
+      if (!root || !figma.currentPage.selection.includes(root)) throw new Error("Selection berubah. Pilih frame tujuan lalu refresh preview.");
+      const target = msg.nodeId ? await figma.getNodeByIdAsync(msg.nodeId) : root;
+      let parent = target;
+      while (parent && parent !== root) parent = parent.parent;
+      if (!parent) throw new Error("Target bukan bagian dari frame preview.");
+      if (msg.type === "SET_NODE_MOTIONS") await setNodeMotions(target.id, msg.motions);
+      if (msg.type === "IMPORT_RESOURCE") {
+        if (!("appendChild" in target)) throw new Error("Pilih Frame/Group untuk menambahkan artwork.");
+        if (typeof msg.base64 !== "string" || msg.base64.length > 14000000) throw new Error("PNG/JPG maksimal 10 MB.");
+        const image = figma.createImage(figma.base64Decode(msg.base64));
+        const rect = figma.createRectangle(); rect.name = String(msg.name || "Resource artwork").slice(0, 100);
+        const ratio = Math.min(1, (target.width || 512) / (msg.width || 128), (target.height || 512) / (msg.height || 128));
+        target.appendChild(rect); rect.resize(Math.max(1, (msg.width || 128) * ratio), Math.max(1, (msg.height || 128) * ratio));
+        rect.x = 0; rect.y = 0; rect.fills = [{type: "IMAGE", imageHash: image.hash, scaleMode: "FIT"}];
+        rect.setPluginData("figtoblox_resource", JSON.stringify({sourceUrl: String(msg.sourceUrl || "").slice(0, 2048), creator: String(msg.creator || "").slice(0, 200), usageNote: String(msg.usageNote || "").slice(0, 1000), fileName: String(msg.name || "").slice(0, 200)}));
+      }
+      const result = await buildBlueprintFromSelection({nodeId: root.id, sizingMode: msg.sizingMode || exportSizingMode, layoutPolicy:msg.layoutPolicy||exportLayoutPolicy, exportImages: true, exportScale: 1});
+      figma.ui.postMessage({type: "MOTION_SCENE", ...result});
+      await sendSelectionPreview(msg.mode || "hybrid");
+    } catch (err) { figma.ui.postMessage({type: "MOTION_ERROR", error: err.message || String(err)}); }
+  } else if (msg.type === "OPEN_RESOURCE_LIBRARY") {
+    figma.openExternal("https://ui-resources.com/");
+  } else if (msg.type === "EXPORT_FOR_BRIDGE" || msg.type === "EXPORT_FOR_JSON" || msg.type === "EXPORT_HANDOFF") {
     const res = await buildBlueprintFromSelection({
       mode: msg.mode || "hybrid",
-      exportImages: msg.type === "EXPORT_FOR_BRIDGE",
+      sizingMode: msg.sizingMode || exportSizingMode,
+      layoutPolicy: msg.layoutPolicy || exportLayoutPolicy,
+      exportImages: msg.type !== "EXPORT_FOR_JSON",
       exportScale: msg.exportScale || 2,
     });
     figma.ui.postMessage({
-      type: msg.type === "EXPORT_FOR_BRIDGE" ? "BRIDGE_PAYLOAD_READY" : "JSON_PAYLOAD_READY",
+      type: msg.type === "EXPORT_HANDOFF" ? "HANDOFF_PAYLOAD_READY" : msg.type === "EXPORT_FOR_BRIDGE" ? "BRIDGE_PAYLOAD_READY" : "JSON_PAYLOAD_READY",
       ...res,
     });
+  } else if (msg.type === "SCROLL_FIX") {
+    const node = await figma.getNodeByIdAsync(msg.nodeId);
+    if(node&&node.parent){
+      if(msg.reset)node.setPluginData('figtoblox_scroll_fix','');
+      else node.setPluginData('figtoblox_scroll_fix',JSON.stringify({sourceW:node.width,sourceH:node.height,w:Math.max(1,Math.min(node.width,node.parent.width-node.x)),h:Math.max(1,Math.min(node.height,node.parent.height-node.y))}));
+      await sendSelectionPreview(msg.mode||'hybrid');
+    }
   } else if (msg.type === "SET_LAYER_OVERRIDE") {
-    const node = figma.getNodeById(msg.nodeId);
+    const node = await figma.getNodeByIdAsync(msg.nodeId);
     if (node) {
       node.setPluginData("figtoblox_override", msg.override || "auto");
       await sendSelectionPreview(msg.mode || "hybrid");
     }
   } else if (msg.type === "SELECT_NODE") {
-    const node = figma.getNodeById(msg.nodeId);
+    const node = await figma.getNodeByIdAsync(msg.nodeId);
     if (node && "x" in node) {
       figma.currentPage.selection = [node];
       figma.viewport.scrollAndZoomIntoView([node]);
@@ -898,8 +1008,20 @@ figma.ui.onmessage = async (msg) => {
         error: err.message || String(err),
       });
     }
+  } else if (msg.type === "EXPORT_NODE_FOR_MCP") {
+    try {
+      verifyDocument(msg.documentKey);
+      if(msg.sessionId&&msg.sessionId!==exporterSessionId)throw Error('Figma session mismatch');
+      if (msg.options?.action === "setMotion") await setNodeMotions(msg.options.nodeId, msg.options.motions);
+      const result = await buildBlueprintFromSelection(msg.options || {});
+      figma.ui.postMessage({type: "EXECUTE_FIGMA_CODE_RESULT", reqId: msg.reqId, ok: result.ok, result, error: result.error});
+    } catch (err) {
+      figma.ui.postMessage({type: "EXECUTE_FIGMA_CODE_RESULT", reqId: msg.reqId, ok: false, error: err.message || String(err)});
+    }
   } else if (msg.type === "EXECUTE_FIGMA_CODE") {
     try {
+      verifyDocument(msg.documentKey);
+      if(msg.sessionId&&msg.sessionId!==exporterSessionId)throw Error('Figma session mismatch');
       const wrapped = "(async function() {\n" + msg.code + "\n})()";
       const result = await eval(wrapped);
       let safeResult = result;

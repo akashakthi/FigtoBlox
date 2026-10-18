@@ -1,0 +1,10 @@
+{
+  "repo": "Leonxlnx/taste-skill",
+  "ref": "f624f37a8c650b9cc550253104925efe4c8de246",
+  "name": "taste-skill",
+  "files": [
+    "LICENSE",
+    "skills/taste-skill/SKILL.md",
+    "skills/image-to-code-skill/SKILL.md"
+  ]
+}

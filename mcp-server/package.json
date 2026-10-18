@@ -1,0 +1,18 @@
+{
+  "name": "figtoblox-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local MCP connector for the FigtoBlox Figma exporter and Studio importer",
+  "scripts": {
+    "pretest": "node ../figma-plugin/build.mjs",
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "probe": "node probe.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "ajv": "8.20.0"
+  }
+}

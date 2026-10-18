@@ -1,6 +1,8 @@
 # Dependencies
 node_modules/
 package-lock.json
+!mcp-server/package-lock.json
+!bridge-local/package-lock.json
 pnpm-lock.yaml
 yarn.lock
 
@@ -16,8 +18,13 @@ bridge-local/data/
 *.rbxlx
 test_build.*
 dist/build-temp/
+__pycache__/
 .DS_Store
 Thumbs.db
 
 # Reference third-party binary/extracted files
 reference/
+
+# Local experiments and intermediate generation output
+/tmp/
+/output/

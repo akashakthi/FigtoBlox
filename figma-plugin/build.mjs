@@ -8,5 +8,14 @@ const distDir = path.join(__dirname, "dist");
 const distFile = path.join(distDir, "code.js");
 
 fs.mkdirSync(distDir, { recursive: true });
-fs.copyFileSync(srcFile, distFile);
+const sharedDir = path.join(__dirname, "..", "shared");
+const core = "const FTB_MOTION_PRESETS = " + fs.readFileSync(path.join(sharedDir, "motion-presets.json"), "utf8") + ";\n" + fs.readFileSync(path.join(sharedDir, "motion-core.cjs"), "utf8") + "\n" + fs.readFileSync(path.join(sharedDir,"layout-core.cjs"),"utf8");
+const exportPolicy = fs.readFileSync(path.join(sharedDir, "export-policy.cjs"), "utf8");
+const fidelity = fs.readFileSync(path.join(__dirname, "src", "fidelity.js"), "utf8");
+fs.writeFileSync(distFile, core + "\n" + exportPolicy + "\n" + fidelity + "\n" + fs.readFileSync(srcFile, "utf8"));
+let html = fs.readFileSync(path.join(__dirname, "ui.html"), "utf8");
+html = html.replace("<!-- FTB_MOTION_CORE -->", "<script>\n" + core + "\n</script>");
+html = html.replace("<!-- FTB_MOTION_PREVIEW -->", "<script>\n" + fs.readFileSync(path.join(__dirname, "src", "motion-preview.js"), "utf8") + "\n</script>");
+html = html.replace("</body>", "<script>" + fs.readFileSync(path.join(__dirname,"src","polish-ui.js"),"utf8") + "</script></body>");
+fs.writeFileSync(path.join(distDir, "ui.html"), html);
 console.log("[FigtoBlox Figma Plugin] Built dist/code.js successfully.");

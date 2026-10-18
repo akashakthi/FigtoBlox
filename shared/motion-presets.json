@@ -1,0 +1,11 @@
+{
+  "buttonScale": {"label":"Button hover / press","trigger":"hover","durationMs":150,"parameters":{"scaleTo":1.06,"pressScale":0.94}},
+  "modal": {"label":"Modal pop + fade","trigger":"show","durationMs":280,"parameters":{"scaleFrom":0.88}},
+  "slide": {"label":"Slide + fade","trigger":"show","durationMs":300,"parameters":{"x":0,"y":40,"unit":"designPx"}},
+  "float": {"label":"Float","trigger":"idle","durationMs":2200,"repeatCount":-1,"parameters":{"x":0,"y":8,"unit":"designPx"}},
+  "spin": {"label":"Spin","trigger":"idle","durationMs":4000,"repeatCount":-1,"parameters":{"degrees":360}},
+  "shine": {"label":"Shine sweep","trigger":"idle","durationMs":2000,"repeatCount":-1,"parameters":{"opacity":0.32,"width":0.22}},
+  "drift": {"label":"Drifting texture","trigger":"idle","durationMs":4000,"repeatCount":-1,"parameters":{"x":64,"y":0,"unit":"designPx"}},
+  "flow": {"label":"Gradient flow","trigger":"idle","durationMs":3000,"repeatCount":-1,"parameters":{"degrees":360}},
+  "beam": {"label":"Beam formation","trigger":"idle","durationMs":3000,"repeatCount":-1,"parameters":{"opacity":0.22,"width":0.08,"count":4}}
+}

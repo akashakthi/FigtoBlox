@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Preserve downloaded bytes: manifest SHA-256 also covers SVG/text assets.
+/library/ui-resources/assets/** -text

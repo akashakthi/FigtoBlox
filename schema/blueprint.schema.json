@@ -14,6 +14,35 @@
       "type": "integer",
       "default": 1
     },
+    "importPolicy": {"type":"string","enum":["merge","keepBoth","replace","cancel"]},
+    "imageManifest": {"type":"array","items":{"type":"object","required":["key","file","sha256"],"properties":{"key":{"type":"string"},"file":{"type":"string"},"sha256":{"type":"string"},"name":{"type":"string"},"nodeId":{"type":"string"},"assetId":{"type":"string"}}}},
+    "sizingMode": {
+      "type": "string",
+      "enum": ["scale", "offset"],
+      "description": "Layout units requested by the exporter. Missing retains legacy importer placement."
+    },
+    "motionVersion": { "type": "integer", "const": 1 },
+    "layoutPolicy": {"type":"string","enum":["fit","design","constraints"]},
+    "motions": {
+      "type": "array", "maxItems": 128,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "targetNodeId", "preset", "trigger", "durationMs", "delayMs", "repeatCount", "reverses", "easing", "parameters"],
+        "properties": {
+          "id": {"type":"string","minLength":1,"maxLength":100},
+          "targetNodeId": {"type":"string","minLength":1,"maxLength":256},
+          "preset": {"enum":["buttonScale","modal","slide","float","spin","shine","drift","flow","beam"]},
+          "trigger": {"enum":["hover","press","show","hide","idle"]},
+          "durationMs": {"type":"number","minimum":20,"maximum":60000},
+          "delayMs": {"type":"number","minimum":0,"maximum":60000},
+          "repeatCount": {"type":"integer","minimum":-1,"maximum":100},
+          "reverses": {"type":"boolean"},
+          "easing": {"type":"object","additionalProperties":false,"required":["style","direction"],"properties":{"style":{"enum":["Linear","Quad","Sine"]},"direction":{"enum":["In","Out","InOut"]}}},
+          "parameters": {"type":"object"}
+        }
+      }
+    },
+    "resources": {"type":"array","maxItems":512,"items":{"type":"object","required":["nodeId"],"properties":{"nodeId":{"type":"string"},"sourceUrl":{"type":"string","maxLength":2048},"creator":{"type":"string","maxLength":256},"usageNote":{"type":"string","maxLength":2048},"fileName":{"type":"string","maxLength":256}}}},
     "rev": {
       "type": "integer",
       "minimum": 1
@@ -22,7 +51,8 @@
       "type": "string"
     },
     "code": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
     },
     "transferId": {
       "type": "string"
@@ -34,7 +64,7 @@
       "type": "object",
       "required": ["w", "h"],
       "properties": {
-        "w": { "type": "number", " exclusiveMinimum": 0 },
+        "w": { "type": "number", "exclusiveMinimum": 0 },
         "h": { "type": "number", "exclusiveMinimum": 0 }
       }
     },
@@ -88,6 +118,7 @@
             "UIAspectRatioConstraint",
             "UIGridLayout",
             "UIListLayout",
+            "UIFlexItem",
             "UIPadding",
             "UIShadow"
           ]

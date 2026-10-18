@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>FigtoBlox — Roblox UI Bridge</title>
+  <style>
+    :root {
+      --bg: #16161b;
+      --surface: #202028;
+      --field: #282833;
+      --stroke: #393948;
+      --accent: #7054b7;
+      --accent-hover: #8365cf;
+      --lilac: #c4b5e5;
+      --text: #ededf2;
+      --dim: #9e9eae;
+      --ok: #81c19c;
+      --warn: #f0b965;
+      --err: #ee919a;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .header {
+      padding: 12px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--stroke);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 3px 7px;
+      border-radius: 99px;
+      background: var(--field);
+      border: 1px solid var(--stroke);
+      color: var(--dim);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--dim);
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.err { background: var(--err); }
+    .sizing-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .sizing-toggle { display:flex; border:1px solid var(--stroke); border-radius:6px; overflow:hidden; }
+    .sizing-toggle label { cursor:pointer; }
+    .sizing-toggle input { position:absolute; opacity:0; }
+    .sizing-toggle span { display:block; padding:5px 12px; background:var(--field); color:var(--dim); }
+    .sizing-toggle input:checked + span { background:var(--accent); color:var(--text); }
+    .sizing-toggle input:focus-visible + span { outline:2px solid var(--lilac); outline-offset:-2px; }
+    .motion-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .motion-grid label, .motion-field { display:flex; flex-direction:column; gap:4px; color:var(--dim); font-size:10px; }
+    .motion-controls { display:flex; gap:5px; flex-wrap:wrap; margin:8px 0; }
+    .motion-controls button { padding:5px 8px; font-size:10px; }
+    #motionViewport { position:relative; overflow:hidden; min-height:150px; background:#10141d; border:1px solid var(--stroke); border-radius:6px; }
+    #motionDevice { position:absolute; transform-origin:top left; overflow:hidden; background:#172131; }
+    #motionScene { position:absolute; }
+    .motion-node { position:absolute; box-sizing:border-box; transform-origin:center; white-space:pre-wrap; line-height:1.2; }
+    #motionNotice { font-size:10px; color:var(--dim); line-height:1.45; margin:6px 0; }
+    #motionList { font-size:10px; color:var(--dim); line-height:1.6; margin-bottom:8px; }
+
+    .summary-bar {
+      padding: 10px 14px;
+      background: #1b1b22;
+      border-bottom: 1px solid var(--stroke);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sel-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sel-title {
+      font-weight: 600;
+      font-size: 12.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stats-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--field);
+      color: var(--dim);
+    }
+    .chip strong { color: var(--text); }
+
+    .tabs {
+      display: flex;
+      background: var(--surface);
+      border-bottom: 1px solid var(--stroke);
+      padding: 0 10px;
+    }
+    .tab {
+      padding: 9px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--dim);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      user-select: none;
+    }
+    .tab.active {
+      color: var(--lilac);
+      border-bottom-color: var(--accent);
+    }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+    }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .tree-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 6px;
+      margin-bottom: 3px;
+      background: var(--surface);
+      border: 1px solid transparent;
+    }
+    .tree-item:hover {
+      border-color: var(--stroke);
+    }
+    .tree-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      flex: 1;
+    }
+    .class-pill {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: var(--field);
+      color: var(--lilac);
+      flex-shrink: 0;
+    }
+    .node-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 11.5px;
+    }
+    select.override-sel {
+      background: var(--field);
+      color: var(--text);
+      border: 1px solid var(--stroke);
+      border-radius: 4px;
+      font-size: 10px;
+      padding: 2px 4px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--stroke);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--dim);
+      margin-bottom: 8px;
+    }
+    .field-group {
+      margin-bottom: 8px;
+    }
+    .field-group label {
+      display: block;
+      font-size: 11px;
+      color: var(--dim);
+      margin-bottom: 4px;
+    }
+    .field-group input, .field-group select {
+      width: 100%;
+      background: var(--field);
+      border: 1px solid var(--stroke);
+      color: var(--text);
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+    }
+    .warn-item {
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: rgba(240, 185, 101, 0.1);
+      border: 1px solid rgba(240, 185, 101, 0.3);
+      color: var(--warn);
+      font-size: 11px;
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+
+    .footer {
+      padding: 10px 14px;
+      background: var(--surface);
+      border-top: 1px solid var(--stroke);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 7px;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--field);
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--stroke); }
+    button.primary {
+      flex: 1;
+      background: var(--accent);
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .status-line {
+      font-size: 11px;
+      color: var(--dim);
+      line-height: 1.35;
+      min-height: 16px;
+    }
+    .code-box {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: #1b1b22;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+    }
+    .code-box strong {
+      font-family: monospace;
+      font-size: 14px;
+      color: var(--lilac);
+      letter-spacing: 1px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <span>⚡ FigtoBlox</span>
+    </div>
+    <div class="badge" id="bridgeBadge" title="Status koneksi ke http://localhost:8790">
+      <span class="dot" id="bridgeDot"></span>
+      <span id="bridgeText">Checking localhost:8790…</span>
+    </div>
+  </div>
+
+  <div class="summary-bar">
+    <div class="sel-row">
+      <div class="sel-title" id="selTitle">Pilih Frame di Figma…</div>
+      <select id="modeSelect" style="background:var(--field);color:var(--text);border:1px solid var(--stroke);border-radius:5px;padding:3px 6px;font-size:11px;">
+        <option value="hybrid">Mode: Campuran (Rekomendasi)</option>
+        <option value="editable">Mode: Utamakan Native</option>
+        <option value="visual">Mode: Visual / Raster</option>
+      </select>
+    </div>
+    <div class="stats-chips">
+      <div class="sizing-row">
+        <span>Layout units</span>
+        <div class="sizing-toggle" role="group" aria-label="Export layout units">
+          <label><input type="radio" name="sizingMode" value="scale" checked /><span>Scale</span></label>
+          <label><input type="radio" name="sizingMode" value="offset" /><span>Offset</span></label>
+        </div>
+      </div>
+    </div>
+    <div id="sizingHint" style="color:var(--dim);font-size:10px;">Mengikuti ukuran parent; proporsi desain dipertahankan.</div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;">Resize behavior
+      <select id="layoutPolicy" style="flex:1;"><option value="fit">Fit proportional</option><option value="design">Design 1:1 · shrink only</option><option value="constraints">Figma constraints · fluid</option></select>
+    </label>
+    <div class="stats-chips">
+      <span class="chip">Ukuran: <strong id="statSize">-</strong></span>
+      <span class="chip">Instances: <strong id="statNodes">0</strong></span>
+      <span class="chip">Gambar PNG: <strong id="statImages">0</strong></span>
+      <span class="chip">Warnings: <strong id="statWarnings">0</strong></span>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="tree">Structure Tree</div>
+    <div class="tab" data-tab="diag">Diagnostics & Tags</div>
+    <div class="tab" data-tab="motion">Motion</div>
+    <div class="tab" data-tab="settings">Open Cloud & Studio</div>
+  </div>
+
+  <div class="content">
+    <div class="pane" id="pane-motion">
+      <div class="card">
+        <div class="card-title">Motion preview</div>
+        <div class="motion-grid">
+          <label>Preview viewport<select id="motionResolution"><option value="640,360">640 × 360</option><option value="960,540">960 × 540</option><option value="844,390">844 × 390</option><option value="390,844">390 × 844</option></select></label>
+          <label>Playback<select id="motionEvent"><option value="show">Show / Idle</option><option value="hide">Hide</option><option value="hover">Hover</option><option value="press">Press</option><option value="rest">Release</option></select></label>
+        </div>
+        <div class="motion-controls"><button id="motionLoad">Load artwork</button><button id="motionPlay">Play</button><button id="motionPause">Pause</button><button id="motionReset">Reset</button><label style="font-size:10px;"><input id="motionReduced" type="checkbox" /> Reduced motion</label></div>
+        <div id="motionViewport"><div id="motionDevice"><div id="motionScene"></div></div></div>
+        <label class="motion-field">Timeline <input id="motionScrub" type="range" min="0" max="6000" step="10" value="0" /></label>
+        <div id="motionNotice">Pilih frame untuk preview. Artwork dimuat sekali, bukan setiap frame animasi.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Motion editor</div>
+        <label class="motion-field">Target layer<select id="motionTarget"></select></label>
+        <div id="motionList"></div>
+        <div class="motion-grid">
+          <label>Preset<select id="motionPreset"></select></label>
+          <label>Trigger<select id="motionTrigger"><option value="hover">Hover</option><option value="press">Press</option><option value="show">Show</option><option value="hide">Hide</option><option value="idle">Idle</option></select></label>
+          <label>Duration (ms)<input id="motionDuration" type="number" min="20" max="60000" value="150" /></label>
+          <label>Delay (ms)<input id="motionDelay" type="number" min="0" max="60000" value="0" /></label>
+          <label>Easing<select id="motionEase"><option>Linear</option><option selected>Quad</option><option>Sine</option></select></label>
+          <label>Direction<select id="motionDirection"><option>In</option><option selected>Out</option><option>InOut</option></select></label>
+          <label>Repeat (-1 = loop)<input id="motionRepeat" type="number" min="-1" max="100" value="0" /></label>
+          <label>Reverse<input id="motionReverse" type="checkbox" /></label>
+        </div>
+        <div id="motionParameters" class="motion-grid" style="margin-top:8px;"></div>
+        <div class="motion-controls"><button id="motionApply" style="background:var(--accent);">Apply preset</button><button id="motionRemove">Remove preset</button><button id="motionClear">Clear target motions</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Resource artwork</div>
+        <p style="font-size:10px;color:var(--dim);margin-bottom:8px;">Import PNG/JPG sebagai layer editable di target Frame. Pilih artwork itu untuk Drift, Shine atau Beam.</p>
+        <label class="motion-field">Resource page URL<input id="resourceUrl" type="url" placeholder="https://ui-resources.com/..." /></label>
+        <div class="motion-grid" style="margin:8px 0;"><label>Creator<input id="resourceCreator" type="text" /></label><label>Usage / credit note<input id="resourceUsage" type="text" /></label></div>
+        <input id="resourceFile" type="file" accept="image/png,image/jpeg" />
+        <div class="motion-controls"><button id="resourceOpen">Open UI Resources</button><button id="resourceImport">Import artwork</button></div>
+      </div>
+    </div>
+    <!-- TAB 1: STRUCTURE TREE -->
+    <div class="pane active" id="pane-tree">
+      <div id="treeContainer" style="color:var(--dim);font-size:11.5px;">
+        Klik salah satu Frame di kanvas Figma untuk melihat hierarki calon Instance Roblox.
+      </div>
+    </div>
+
+    <!-- TAB 2: DIAGNOSTICS & TAG CHEATSHEET -->
+    <div class="pane" id="pane-diag">
+      <div class="card">
+        <div class="card-title">Conversion Diagnostics</div>
+        <div id="diagContainer" style="color:var(--dim);font-size:11px;">
+          Tidak ada masalah konversi.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Tag Nama Layer yang Didukung</div>
+        <div style="font-size:11px;color:var(--dim);line-height:1.6;">
+          • <code>_button</code> → TextButton / ImageButton interaktif<br/>
+          • <code>_panel</code> → Panel modal yang bisa dibuka/ditutup<br/>
+          • <code>_open:NamaPanel</code> → Tombol pembuka panel<br/>
+          • <code>_close</code> → Tombol penutup panel induk<br/>
+          • <code>_tab</code> → Tombol tab navigasi<br/>
+          • <code>_scroll</code> → ScrollingFrame otomatis<br/>
+          • <code>_grid</code> / <code>_list</code> → UIGridLayout / UIListLayout<br/>
+          • <code>_textbox</code> → Input TextBox dengan Placeholder<br/>
+          • <code>_bind:Player.Coins</code> → Data binding otomatis<br/>
+          • <code>_bake</code> / <code>_img</code> → Raster layer menjadi 1 PNG utuh
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: OPEN CLOUD & STUDIO CAPTURE -->
+    <div class="pane" id="pane-settings">
+      <div class="card">
+        <div class="card-title">Roblox Open Cloud (Auto-Upload Gambar)</div>
+        <div class="field-group">
+          <label>Tipe Pemilik Asset (Creator Type)</label>
+          <select id="cfgCreatorType">
+            <option value="User">User (Akun Pribadi)</option>
+            <option value="Group">Group (Grup Roblox)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label>Roblox User ID atau Group ID</label>
+          <input type="text" id="cfgCreatorId" placeholder="Contoh: 123456789" />
+        </div>
+        <div class="field-group">
+          <label>Open Cloud API Key (Scope: assets:read, assets:write)</label>
+          <input type="password" id="cfgApiKey" placeholder="Biarkan kosong jika sudah diatur di .env" />
+        </div>
+        <button id="btnSaveConfig" style="width:100%;background:var(--accent);">Simpan ke Local Bridge (.env)</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Roblox Studio → Figma</div>
+        <p style="font-size:11px;color:var(--dim);margin-bottom:8px;line-height:1.4;">
+          Jika kamu menekan <b>"Send selection to Figma"</b> di plugin Roblox Studio, klik tombol di bawah untuk membangunnya di halaman Figma saat ini:
+        </p>
+        <button id="btnPullStudio" style="width:100%;">📥 Ambil & Bangun UI dari Roblox Studio</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="code-box" id="codeBox">
+      <span>Kode Impor Studio: <strong id="exportCodeText">SHOP01</strong></span>
+      <span id="liveRevText" style="color:var(--ok);font-size:11px;">Terkirim ke Live Sync!</span>
+    </div>
+    <div class="btn-row">
+      <button id="btnRestyleHud" style="flex:1;background:#d9822b;color:#fff;" title="Terapkan style Casual Game UI Kit (Golden-Cream Bezel + Candy Glossy) ke Main HUD">🎨 Style Main HUD (Casual Kit)</button>
+    </div>
+    <div class="btn-row">
+      <button class="primary" id="btnSendLive">⚡ Send to Roblox Studio</button>
+      <button id="btnCopyJson" title="Salin JSON Blueprint ke Clipboard (Mode Manual tanpa Bridge)">📋 Copy JSON</button>
+    </div>
+    <div class="status-line" id="statusLine">Siap mengekspor desain.</div>
+  </div>
+
+  <script>
+const FTB_MOTION_PRESETS = {
+  "buttonScale": {"label":"Button hover / press","trigger":"hover","durationMs":150,"parameters":{"scaleTo":1.06,"pressScale":0.94}},
+  "modal": {"label":"Modal pop + fade","trigger":"show","durationMs":280,"parameters":{"scaleFrom":0.88}},
+  "slide": {"label":"Slide + fade","trigger":"show","durationMs":300,"parameters":{"x":0,"y":40,"unit":"designPx"}},
+  "float": {"label":"Float","trigger":"idle","durationMs":2200,"repeatCount":-1,"parameters":{"x":0,"y":8,"unit":"designPx"}},
+  "spin": {"label":"Spin","trigger":"idle","durationMs":4000,"repeatCount":-1,"parameters":{"degrees":360}},
+  "shine": {"label":"Shine sweep","trigger":"idle","durationMs":2000,"repeatCount":-1,"parameters":{"opacity":0.32,"width":0.22}},
+  "drift": {"label":"Drifting texture","trigger":"idle","durationMs":4000,"repeatCount":-1,"parameters":{"x":64,"y":0,"unit":"designPx"}},
+  "flow": {"label":"Gradient flow","trigger":"idle","durationMs":3000,"repeatCount":-1,"parameters":{"degrees":360}},
+  "beam": {"label":"Beam formation","trigger":"idle","durationMs":3000,"repeatCount":-1,"parameters":{"opacity":0.22,"width":0.08,"count":4}}
+}
+;
+/* Shared pure motion contract/evaluator. Embedded in Figma sandbox and preview. */
+var FigtoBloxMotion = (() => {
+  const presets = typeof FTB_MOTION_PRESETS !== "undefined" ? FTB_MOTION_PRESETS : require("./motion-presets.json");
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const finite = (x, name, a, b) => {
+    if (typeof x !== "number" || !Number.isFinite(x) || x < a || x > b) throw new Error(`${name} must be ${a}..${b}`);
+    return x;
+  };
+  function normalize(input, nodeId) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Motion must be an object");
+    const preset = Object.prototype.hasOwnProperty.call(presets,input.preset) && presets[input.preset];
+    if (!preset) throw new Error("Unsupported motion preset: " + input.preset);
+    const out = {
+      id: String(input.id || input.preset).slice(0, 100), targetNodeId: String(nodeId || input.targetNodeId || ""),
+      preset: input.preset, trigger: input.trigger || preset.trigger,
+      durationMs: input.durationMs ?? preset.durationMs, delayMs: input.delayMs ?? 0,
+      repeatCount: input.repeatCount ?? preset.repeatCount ?? 0, reverses: input.reverses ?? false,
+      easing: {style: input.easing?.style || (preset.trigger === "idle" ? "Linear" : "Quad"), direction: input.easing?.direction || "Out"},
+      parameters: {...preset.parameters, ...input.parameters},
+    };
+    if (!out.targetNodeId) throw new Error("Motion targetNodeId is required");
+    if (!["hover", "press", "show", "hide", "idle"].includes(out.trigger)) throw new Error("Unsupported motion trigger");
+    if (input.preset === "buttonScale" && !["hover", "press"].includes(out.trigger)) throw new Error("Button motion needs hover or press trigger");
+    if (["float", "spin", "shine", "drift", "flow", "beam"].includes(out.preset) && out.trigger !== "idle") throw new Error("Loop preset needs idle trigger");
+    if (["modal", "slide"].includes(out.preset) && !["show", "hide"].includes(out.trigger)) throw new Error("Visibility motion needs show or hide trigger");
+    if (["modal", "slide", "buttonScale"].includes(out.preset) && (out.repeatCount !== 0 || out.reverses)) throw new Error("State transitions cannot repeat or reverse");
+    finite(out.durationMs, "durationMs", 20, 60000); finite(out.delayMs, "delayMs", 0, 60000);
+    finite(out.repeatCount, "repeatCount", -1, 100); if (!Number.isInteger(out.repeatCount)) throw new Error("repeatCount must be an integer");
+    if (typeof out.reverses !== "boolean") throw new Error("reverses must be boolean");
+    if (!["Linear", "Quad", "Sine"].includes(out.easing.style) || !["In", "Out", "InOut"].includes(out.easing.direction)) throw new Error("Unsupported easing");
+    const ranges = {scaleTo:[0.5,2],pressScale:[0.5,1.5],scaleFrom:[0.05,2],x:[-4096,4096],y:[-4096,4096],degrees:[-3600,3600],opacity:[0,1],width:[0.01,1],count:[1,8]};
+    for (const [key, value] of Object.entries(out.parameters)) {
+      if (!(key in preset.parameters)) throw new Error("Parameter does not belong to preset: " + key);
+      if (key === "unit") { if (!["designPx", "parentFraction"].includes(value)) throw new Error("Unknown translation unit"); }
+      else { if (!ranges[key]) throw new Error("Unknown motion parameter: " + key); finite(value, key, ...ranges[key]); }
+    }
+    if (out.parameters.count !== undefined && !Number.isInteger(out.parameters.count)) throw new Error("Beam count must be an integer");
+    if (out.parameters.unit === "parentFraction" && (Math.abs(out.parameters.x || 0) > 4 || Math.abs(out.parameters.y || 0) > 4)) throw new Error("Parent fraction must be -4..4");
+    return out;
+  }
+  function validateList(list, nodeId) {
+    if (!Array.isArray(list) || list.length > 8) throw new Error("Each node supports at most 8 motions");
+    const result = list.map(m => normalize(m, nodeId));
+    const seen = new Set();
+    const channels = {buttonScale:"scale",modal:"visibility",slide:"visibility",float:"position",spin:"rotation",shine:"overlay",drift:"position",flow:"gradient",beam:"overlay"};
+    for (const m of result) {
+      const key = channels[m.preset];
+      if (seen.has(key)) throw new Error("Conflicting motion channel: " + key);
+      seen.add(key);
+    }
+    return result;
+  }
+  function ease(t, style = "Quad", direction = "Out") {
+    t = clamp(t, 0, 1);
+    const f = x => style === "Linear" ? x : style === "Sine" ? 1 - Math.cos(x * Math.PI / 2) : x * x;
+    return direction === "In" ? f(t) : direction === "Out" ? 1 - f(1 - t) : t < 0.5 ? f(t * 2) / 2 : 1 - f((1 - t) * 2) / 2;
+  }
+  function timing(m, elapsedMs) {
+    const t = Math.max(0, elapsedMs - m.delayMs), span = m.durationMs * (m.reverses ? 2 : 1);
+    const done = m.repeatCount >= 0 && t >= span * (m.repeatCount + 1);
+    let phase = done ? (m.reverses ? 0 : 1) : (t % span) / m.durationMs;
+    if (phase > 1) phase = 2 - phase;
+    return {phase, value: ease(phase, m.easing.style, m.easing.direction), done, waiting: elapsedMs < m.delayMs};
+  }
+  function evaluate(m, elapsedMs, state = "active") {
+    const time = timing(m, elapsedMs), t = time.value, p = m.parameters;
+    const out = {scale:1, x:0, y:0, rotation:0, alpha:1, phase:time.phase, done:time.done};
+    if (m.preset === "buttonScale") out.scale = state === "rest" ? 1 : state === "press" ? p.pressScale : p.scaleTo;
+    else if (m.preset === "modal") { out.scale = p.scaleFrom + (1-p.scaleFrom)*t; out.alpha = t; }
+    else if (m.preset === "slide") { out.x=(p.x||0)*(1-t); out.y=(p.y||0)*(1-t); out.alpha=t; }
+    else if (m.preset === "float") { out.x=(p.x||0)*Math.sin(time.phase*Math.PI*2); out.y=(p.y||0)*Math.sin(time.phase*Math.PI*2); }
+    else if (m.preset === "spin" || m.preset === "flow") out.rotation=p.degrees*time.phase;
+    else if (m.preset === "drift") { out.x=(p.x||0)*time.phase; out.y=(p.y||0)*time.phase; }
+    return out;
+  }
+  return {version:1, presets, normalize, validateList, ease, timing, evaluate};
+})();
+if (typeof module !== "undefined") module.exports = FigtoBloxMotion;
+
+/* Figma constraint axis -> Roblox mixed UDim. Source pixels remain fixed. */
+var FigtoBloxLayout=(()=>{
+ function axis(position,size,parent,anchor,rule='MIN') {
+  if(![position,size,parent,anchor].every(Number.isFinite)||parent<=0)throw Error('Invalid layout axis');
+  if(rule==='MAX')return {ps:1,po:position-parent,ss:0,so:size};
+  if(rule==='CENTER')return {ps:.5,po:position-parent/2,ss:0,so:size};
+  if(rule==='STRETCH')return {ps:anchor,po:position-anchor*parent,ss:1,so:size-parent};
+  if(rule==='SCALE')return {ps:position/parent,po:0,ss:size/parent,so:0};
+  if(rule!=='MIN')throw Error('Unsupported constraint '+rule);
+  return {ps:0,po:position,ss:0,so:size};
+ }
+ const resolve=(a,parent)=>({position:a.ps*parent+a.po,size:Math.max(0,a.ss*parent+a.so)});
+ return {axis,resolve};
+})();
+if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
+
+</script>
+  <script>
+    const BRIDGE_URL = "http://localhost:8790";
+    let currentBlueprint = null;
+    let bridgeOnline = false;
+    let documentContext=null, bridgePolling=false;
+    let lastExecutedReqId = null;
+
+    const bridgeDot = document.getElementById("bridgeDot");
+    const bridgeText = document.getElementById("bridgeText");
+    const selTitle = document.getElementById("selTitle");
+    const statSize = document.getElementById("statSize");
+    const statNodes = document.getElementById("statNodes");
+    const statImages = document.getElementById("statImages");
+    const statWarnings = document.getElementById("statWarnings");
+    const treeContainer = document.getElementById("treeContainer");
+    const diagContainer = document.getElementById("diagContainer");
+    const statusLine = document.getElementById("statusLine");
+    const modeSelect = document.getElementById("modeSelect");
+    const sizingInputs = document.querySelectorAll('input[name="sizingMode"]');
+    function sizingMode() { return document.querySelector('input[name="sizingMode"]:checked').value; }
+    function showSizingHint() {
+      document.getElementById('layoutPolicy').disabled=sizingMode()==='offset';
+      document.getElementById("sizingHint").textContent = sizingMode() === "scale"
+        ? ({fit:"Membesar/mengecil mengikuti viewport; proporsi dipertahankan.",design:"Ukuran desain maksimal 1:1; mengecil proporsional di viewport kecil.",constraints:"Parent fluid; child mengikuti pin/stretch Figma, teks dan margin tetap piksel."}[document.getElementById('layoutPolicy').value])
+        : "Ukuran dan posisi piksel tetap sesuai artboard; tidak mengecil otomatis di layar kecil.";
+    }
+    sizingInputs.forEach(input => input.addEventListener("change", () => {
+      showSizingHint();
+      parent.postMessage({pluginMessage: {type: "SET_SIZING_MODE", sizingMode: sizingMode(), layoutPolicy:document.getElementById('layoutPolicy').value, mode: modeSelect.value}}, "*");
+    }));
+    document.getElementById('layoutPolicy').addEventListener('change',()=>{showSizingHint();parent.postMessage({pluginMessage:{type:'SET_SIZING_MODE',sizingMode:sizingMode(),layoutPolicy:document.getElementById('layoutPolicy').value,mode:modeSelect.value}},'*');});
+    const codeBox = document.getElementById("codeBox");
+    const exportCodeText = document.getElementById("exportCodeText");
+    const liveRevText = document.getElementById("liveRevText");
+
+    function setStatus(text, color = "var(--dim)") {
+      statusLine.style.color = color;
+      statusLine.textContent = text;
+    }
+
+    // Tab switching
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".pane").forEach((p) => p.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById("pane-" + tab.dataset.tab).classList.add("active");
+      });
+    });
+
+    modeSelect.addEventListener("change", () => {
+      parent.postMessage({ pluginMessage: { type: "REFRESH_PREVIEW", mode: modeSelect.value } }, "*");
+    });
+
+    // Check Local Bridge health periodically + run queued Figma scripts
+    async function checkBridgeStatus() {
+      if(bridgePolling)return;bridgePolling=true;
+      try {
+        const res = await fetch(`${BRIDGE_URL}/api/status`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        bridgeOnline = true;
+        bridgeDot.className = "dot ok";
+        const studioText = data.activeStudioCount > 0 ? `Studio Live (${data.activeStudioCount})` : "Bridge Ready";
+        const cloudText = data.openCloudConfigured ? "☁️ Auto-IMG" : "📁 Local-IMG";
+        bridgeText.textContent = `${studioText} · ${cloudText}`;
+
+        if (data.creatorId && !document.getElementById("cfgCreatorId").value) {
+          document.getElementById("cfgCreatorId").value = data.creatorId;
+        }
+        if (data.creatorType) {
+          document.getElementById("cfgCreatorType").value = data.creatorType;
+        }
+
+        // Registered polls never read the shared legacy queue.
+        data.pendingFigmaExec=null;
+        if(documentContext){
+          const poll=await fetch(`${BRIDGE_URL}/api/figma/poll`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(documentContext)});
+          if(!poll.ok)throw Error('Document registration failed');
+          data.pendingFigmaExec=(await poll.json()).pendingFigmaExec;
+        }
+        if (data.pendingFigmaExec && data.pendingFigmaExec.reqId && data.pendingFigmaExec.reqId !== lastExecutedReqId) {
+          lastExecutedReqId = data.pendingFigmaExec.reqId;
+          setStatus("🎨 Menerapkan perubahan desain langsung di kanvas Figma…", "var(--lilac)");
+          parent.postMessage(
+            {
+              pluginMessage: {
+                type: data.pendingFigmaExec.operation === "export" ? "EXPORT_NODE_FOR_MCP" : "EXECUTE_FIGMA_CODE",
+                reqId: data.pendingFigmaExec.reqId,
+                code: data.pendingFigmaExec.code,
+                options: data.pendingFigmaExec.options,
+                documentKey: data.pendingFigmaExec.documentKey,
+                sessionId: data.pendingFigmaExec.sessionId,
+                mode: modeSelect.value,
+              },
+            },
+            "*"
+          );
+        }
+      } catch {
+        bridgeOnline = false;
+        bridgeDot.className = "dot warn";
+        bridgeText.textContent = "Bridge Offline (Mode JSON Manual)";
+      } finally {bridgePolling=false;}
+    }
+    checkBridgeStatus();
+    setInterval(checkBridgeStatus, 1500);
+
+    // Render hierarchy tree
+    function renderTree(rootNode) {
+      treeContainer.innerHTML = "";
+      if (!rootNode) {
+        treeContainer.textContent = "Pilih sebuah Frame di Figma.";
+        return;
+      }
+
+      function walk(node, depth) {
+        const row = document.createElement("div");
+        row.className = "tree-item";
+        row.style.paddingLeft = `${8 + depth * 14}px`;
+
+        const left = document.createElement("div");
+        left.className = "tree-left";
+        const nodeId = node.attributes?.FigmaNodeId?.split('::')[0];
+        if (nodeId) {
+          left.addEventListener("click", () => {
+            parent.postMessage({ pluginMessage: { type: "SELECT_NODE", nodeId } }, "*");
+          });
+        }
+
+        const pill = document.createElement("span");
+        pill.className = "class-pill";
+        pill.textContent = node.className;
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "node-name";
+        nameSpan.textContent = node.name;
+
+        left.appendChild(pill);
+        left.appendChild(nameSpan);
+        row.appendChild(left);
+
+        if (nodeId) {
+          const sel = document.createElement("select");
+          sel.className = "override-sel";
+          [
+            ["auto", "Auto"],
+            ["button", "Button"],
+            ["image", "Bake PNG"],
+            ["scroll", "Scroll"],
+            ["textbox", "TextBox"],
+            ["frame", "Frame"],
+            ["canvas", "CanvasGroup"],
+            ["viewport", "ViewportFrame"],
+            ["exclude", "Exclude"],
+          ].forEach(([val, label]) => {
+            const opt = document.createElement("option");
+            opt.value = val;
+            opt.textContent = label;
+            sel.appendChild(opt);
+          });
+          sel.addEventListener("change", () => {
+            parent.postMessage(
+              {
+                pluginMessage: {
+                  type: "SET_LAYER_OVERRIDE",
+                  nodeId,
+                  override: sel.value,
+                  mode: modeSelect.value,
+                },
+              },
+              "*"
+            );
+          });
+          row.appendChild(sel);
+        }
+
+        treeContainer.appendChild(row);
+        if (Array.isArray(node.children)) {
+          node.children.forEach((ch) => walk(ch, depth + 1));
+        }
+      }
+
+      walk(rootNode, 0);
+    }
+
+    function renderDiagnostics(warnings) {
+      diagContainer.innerHTML = "";
+      if (!Array.isArray(warnings) || warnings.length === 0) {
+        diagContainer.innerHTML = `<div style="color:var(--ok);">✓ Tidak ada masalah terdeteksi. Periksa hasil visual di Studio setelah import.</div>`;
+        return;
+      }
+      warnings.forEach((w) => {
+        const div = document.createElement("div");
+        div.className = "warn-item";
+        div.textContent = `[${w.code}] ${w.detail}`;
+        if(w.nodeId){const select=document.createElement('button');select.textContent='Show layer';select.onclick=()=>parent.postMessage({pluginMessage:{type:'SELECT_NODE',nodeId:w.nodeId}},'*');div.appendChild(select);}
+        if(w.action){const fix=document.createElement('button');fix.textContent=w.action==='include-layer'?'Include layer':w.action==='scroll-reset'?'Reset':'Fix scroll';fix.onclick=()=>parent.postMessage({pluginMessage:w.action==='include-layer'?{type:'SET_LAYER_OVERRIDE',nodeId:w.nodeId,override:'auto',mode:modeSelect.value}:{type:'SCROLL_FIX',nodeId:w.nodeId,reset:w.action==='scroll-reset',mode:modeSelect.value}},'*');div.appendChild(fix);}
+        diagContainer.appendChild(div);
+      });
+    }
+
+    // Buttons
+    document.getElementById("btnRestyleHud").addEventListener("click", async () => {
+      try {
+        setStatus("🎨 Mengambil script Casual Kit HUD & menerapkan ke Figma…", "var(--lilac)");
+        const res = await fetch(`${BRIDGE_URL}/api/restyle-hud-script`);
+        const data = await res.json();
+        if (!data.ok || !data.code) throw new Error("Gagal mengambil script restyle HUD");
+        parent.postMessage(
+          {
+            pluginMessage: {
+              type: "EXECUTE_FIGMA_CODE",
+              reqId: "manual_hud_" + Date.now(),
+              code: data.code,
+              mode: modeSelect.value,
+            },
+          },
+          "*"
+        );
+      } catch (err) {
+        setStatus("Gagal memuat script HUD dari Local Bridge: " + err.message, "var(--err)");
+      }
+    });
+
+    document.getElementById("btnSendLive").addEventListener("click", () => {
+      setStatus("Mengekspor layer & merender gambar PNG dari Figma…", "var(--lilac)");
+      parent.postMessage(
+        {
+          pluginMessage: {
+            type: "EXPORT_FOR_BRIDGE",
+            layoutPolicy:document.getElementById('layoutPolicy').value,
+            sizingMode: sizingMode(),
+            mode: modeSelect.value,
+            exportScale: 2,
+          },
+        },
+        "*"
+      );
+    });
+
+    document.getElementById("btnCopyJson").addEventListener("click", () => {
+      parent.postMessage(
+        {
+          pluginMessage: {
+            type: "EXPORT_FOR_JSON",
+            layoutPolicy:document.getElementById('layoutPolicy').value,
+            sizingMode: sizingMode(),
+            mode: modeSelect.value,
+          },
+        },
+        "*"
+      );
+    });
+
+    document.getElementById("btnSaveConfig").addEventListener("click", async () => {
+      const creatorType = document.getElementById("cfgCreatorType").value;
+      const creatorId = document.getElementById("cfgCreatorId").value.trim();
+      const apiKey = document.getElementById("cfgApiKey").value.trim();
+      try {
+        const res = await fetch(`${BRIDGE_URL}/api/config`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ creatorType, creatorId, apiKey }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          document.getElementById("cfgApiKey").value = "";
+          setStatus("✓ Konfigurasi Open Cloud berhasil disimpan ke .env di Local Bridge!", "var(--ok)");
+          checkBridgeStatus();
+        } else {
+          setStatus("Gagal menyimpan konfigurasi: " + (data.error || "Unknown"), "var(--err)");
+        }
+      } catch (err) {
+        setStatus("Local Bridge belum berjalan di localhost:8790. Jalankan `npm start` di bridge-local.", "var(--err)");
+      }
+    });
+
+    document.getElementById("btnPullStudio").addEventListener("click", async () => {
+      try {
+        setStatus("Mengambil data UI dari Local Bridge…");
+        const res = await fetch(`${BRIDGE_URL}/api/studio-capture`);
+        const data = await res.json();
+        if (!data.hasCapture || !data.capture) {
+          setStatus("Belum ada kiriman dari Studio. Di Studio, pilih ScreenGui/Frame lalu klik 'Send selection to Figma'.", "var(--warn)");
+          return;
+        }
+        setStatus(`Membangun '${data.name}' di kanvas Figma…`, "var(--lilac)");
+        parent.postMessage(
+          {
+            pluginMessage: {
+              type: "BUILD_STUDIO_CAPTURE",
+              capture: data.capture,
+              seq: data.seq,
+            },
+          },
+          "*"
+        );
+      } catch (err) {
+        setStatus("Gagal menghubungi Local Bridge di localhost:8790.", "var(--err)");
+      }
+    });
+
+    function copyTextToClipboard(str) {
+      const ta = document.createElement("textarea");
+      ta.value = str;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+
+    // Receive messages from Figma sandbox
+    window.onmessage = async (event) => {
+      const msg = event.data?.pluginMessage;
+      if(msg?.blueprint)msg.blueprint.importPolicy=document.getElementById('importPolicy')?.value||'merge';
+      if (!msg) return;
+
+      if(msg.type==='DOCUMENT_CONTEXT'){documentContext={sessionId:msg.sessionId,documentKey:msg.documentKey,fileName:msg.fileName};checkBridgeStatus();return;}
+      if(msg.type==='BRIDGE_TICK'){checkBridgeStatus();return;}
+      if (msg.type === "EXPORT_SETTINGS") {
+        sizingInputs.forEach(input => { input.checked = input.value === msg.sizingMode; });
+        document.getElementById('layoutPolicy').value=msg.layoutPolicy||'fit';
+        showSizingHint();
+      } else if (msg.type === "SELECTION_PREVIEW") {
+        if (!msg.ok) {
+          selTitle.textContent = "Belum ada Frame dipilih";
+          statSize.textContent = "-";
+          statNodes.textContent = "0";
+          statImages.textContent = "0";
+          statWarnings.textContent = "0";
+          treeContainer.textContent = msg.error;
+          if(msg.excludedNodeId){const restore=document.createElement('button');restore.textContent='Reset selected layer override';restore.onclick=()=>parent.postMessage({pluginMessage:{type:'SET_LAYER_OVERRIDE',nodeId:msg.excludedNodeId,override:'auto',mode:modeSelect.value}},'*');treeContainer.appendChild(restore);}
+          return;
+        }
+        currentBlueprint = msg.blueprint;
+        selTitle.textContent = msg.stats.rootName;
+        statSize.textContent = `${msg.stats.canvasW}×${msg.stats.canvasH}`;
+        statNodes.textContent = String(msg.stats.totalNodes);
+        statImages.textContent = String(msg.stats.imageCount);
+        statWarnings.textContent = String(msg.stats.warningCount);
+        renderTree(msg.blueprint.root);
+        renderDiagnostics(msg.blueprint.warnings);
+      } else if (msg.type === "JSON_PAYLOAD_READY") {
+        if (!msg.ok) {
+          setStatus(msg.error, "var(--err)");
+          return;
+        }
+        const jsonStr = JSON.stringify(msg.blueprint, null, 2);
+        copyTextToClipboard(jsonStr);
+        setStatus("✓ Blueprint JSON disalin ke Clipboard! Paste di tab JSON pada plugin Roblox Studio.", "var(--ok)");
+      } else if (msg.type === "BRIDGE_PAYLOAD_READY") {
+        if (!msg.ok) {
+          setStatus(msg.error, "var(--err)");
+          return;
+        }
+        try {
+          const imgCount = Object.keys(msg.images || {}).length;
+          setStatus(
+            imgCount > 0
+              ? `Mengirim Blueprint + ${imgCount} gambar ke Local Bridge (localhost:8790)…`
+              : "Mengirim Blueprint ke Local Bridge (localhost:8790)…",
+            "var(--lilac)"
+          );
+          const res = await fetch(`${BRIDGE_URL}/api/export`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              live: true,
+              uploadImages: true,
+              blueprint: msg.blueprint,
+              images: msg.images,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            setStatus("Gagal kirim ke Local Bridge: " + (data.error || res.status), "var(--err)");
+            return;
+          }
+          codeBox.style.display = "flex";
+          exportCodeText.textContent = data.code;
+          liveRevText.textContent = `Rev #${data.rev} · Siap di Studio!`;
+          renderDiagnostics(data.blueprint?.warnings || []);
+          setStatus(
+            `✓ Terkirim! Kode: ${data.code} (Rev ${data.rev}). Jika Live Sync aktif di Studio, UI otomatis ter-update.`,
+            "var(--ok)"
+          );
+          checkBridgeStatus();
+        } catch (err) {
+          const jsonStr = JSON.stringify(msg.blueprint, null, 2);
+          copyTextToClipboard(jsonStr);
+          setStatus(
+            "Local Bridge belum menyala — Blueprint JSON otomatis disalin ke Clipboard untuk di-paste manual di Studio!",
+            "var(--warn)"
+          );
+        }
+      } else if (msg.type === "STUDIO_CAPTURE_BUILT") {
+        if (msg.ok) {
+          setStatus("✓ UI dari Roblox Studio berhasil dibangun di kanvas Figma!", "var(--ok)");
+        } else {
+          setStatus("Gagal membangun capture Studio: " + msg.error, "var(--err)");
+        }
+      } else if (msg.type === "EXECUTE_FIGMA_CODE_RESULT") {
+        if (msg.ok) {
+          setStatus("✓ Operasi Figma selesai pada dokumen ini.", "var(--ok)");
+        } else {
+          setStatus("Gagal menjalankan script Figma: " + msg.error, "var(--err)");
+        }
+        try {
+          await fetch(`${BRIDGE_URL}/api/figma-exec/result`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              reqId: msg.reqId,
+              sessionId: documentContext?.sessionId,
+              ok: msg.ok,
+              result: msg.result,
+              error: msg.error,
+            }),
+          });
+        } catch {
+          // Ignore network error reporting result
+        }
+      }
+    };
+
+    parent.postMessage({ pluginMessage: { type: "INIT", mode: "hybrid" } }, "*");
+  </script>
+  <script>
+/* A subtree renderer and one animation clock; no canvas mutations during playback. */
+(() => {
+  const M = FigtoBloxMotion, el = id => document.getElementById(id);
+  let scene, imageCache = {}, nodes = new Map(), groups = new Map(), saved = [], draft = [], raf = null, elapsed = 0, previous = 0, playing = false, filling = false, scale = 1;
+  const post = message => parent.postMessage({pluginMessage: message}, "*");
+  const rgba = (rgb, alpha = 1) => `rgba(${(rgb || [255,255,255]).join(',')},${alpha})`;
+  const targetId = () => el('motionTarget').value;
+  function notice(message, error = false) { el('motionNotice').textContent = message; el('motionNotice').style.color = error ? 'var(--err)' : 'var(--dim)'; }
+  function selectedSpec() {
+    const parameters = {};
+    el('motionParameters').querySelectorAll('[data-parameter]').forEach(input => parameters[input.dataset.parameter] = input.tagName === 'SELECT' ? input.value : Number(input.value));
+    return M.normalize({preset:el('motionPreset').value, trigger:el('motionTrigger').value, durationMs:Number(el('motionDuration').value), delayMs:Number(el('motionDelay').value), repeatCount:Number(el('motionRepeat').value), reverses:el('motionReverse').checked, easing:{style:el('motionEase').value,direction:el('motionDirection').value}, parameters}, targetId());
+  }
+  function parameterFields(parameters) {
+    el('motionParameters').replaceChildren();
+    for (const [key, value] of Object.entries(parameters)) {
+      const label = document.createElement('label'); label.textContent = key;
+      const input = document.createElement(key === 'unit' ? 'select' : 'input');
+      if (key === 'unit') for (const name of ['designPx','parentFraction']) { const option = document.createElement('option'); option.value = name; option.textContent = name; input.append(option); }
+      else { input.type='number'; input.step=key === 'count' ? '1' : 'any'; }
+      input.dataset.parameter=key; input.value=value; input.addEventListener('change', updateDraft); label.append(input); el('motionParameters').append(label);
+    }
+  }
+  function loadEditor(useSaved = true) {
+    filling = true;
+    const matching = saved.filter(m => m.targetNodeId === targetId());
+    const m = useSaved && matching.find(m => m.preset === el('motionPreset').value);
+    const defaults = M.presets[el('motionPreset').value];
+    el('motionTrigger').value=m?.trigger || defaults.trigger; el('motionDuration').value=m?.durationMs || defaults.durationMs;
+    el('motionDelay').value=m?.delayMs || 0; el('motionRepeat').value=m?.repeatCount ?? defaults.repeatCount ?? 0;
+    el('motionReverse').checked=m?.reverses || false; el('motionEase').value=m?.easing.style || (defaults.trigger === 'idle' ? 'Linear':'Quad');
+    el('motionDirection').value=m?.easing.direction || 'Out'; parameterFields(m?.parameters || defaults.parameters);
+    el('motionList').textContent=matching.length ? 'Saved: ' + matching.map(m=>M.presets[m.preset].label).join(', ') : 'Belum ada motion tersimpan pada target ini.';
+    filling = false; draft = saved; rebuildGroups(); paint(0);
+  }
+  function updateDraft() {
+    if (filling || !scene || !targetId()) return;
+    try { const next = selectedSpec(); draft = [...saved.filter(m => !(m.targetNodeId === targetId() && m.preset === next.preset)), next]; M.validateList(draft.filter(m=>m.targetNodeId===targetId()),targetId()); rebuildGroups(); elapsed=0; paint(0); notice('Preview parameter belum disimpan. Klik Apply preset untuk ikut export.'); }
+    catch(error) { notice(error.message,true); }
+  }
+  function drawNode(spec, parent, pw, ph) {
+    const p=spec.properties || {}, size=p.Size || {w:1,h:1}, pos=p.Position || {x:0,y:0};
+    const n=document.createElement('div'); n.className='motion-node'; n.dataset.nodeId=spec.attributes?.FigmaNodeId || '';
+    const root=spec===scene.blueprint.root, anchor=p.AnchorPoint || [0,0];
+    const s=root ? 1 : scale;
+    let width=root?size.w*scale:size.w*s,height=root?size.h*scale:size.h*s,left=root?0:(pos.x-size.w*anchor[0])*s,top=root?0:(pos.y-size.h*anchor[1])*s;
+    if(scene.blueprint.sizingMode!=='offset'&&scene.blueprint.layoutPolicy==='constraints') {
+      if(root){width=parent.clientWidth;height=parent.clientHeight;}
+      else {const x=FigtoBloxLayout.resolve(FigtoBloxLayout.axis(pos.x,size.w,pw,anchor[0],p.Constraints?.x||'MIN'),parent.clientWidth),y=FigtoBloxLayout.resolve(FigtoBloxLayout.axis(pos.y,size.h,ph,anchor[1],p.Constraints?.y||'MIN'),parent.clientHeight);width=x.size;height=y.size;left=x.position-width*anchor[0];top=y.position-height*anchor[1];}
+    }
+    Object.assign(n.style,{left:`${left}px`,top:`${top}px`,width:`${width}px`,height:`${height}px`,background:rgba(p.BackgroundColor3,1-(p.BackgroundTransparency??1)),display:p.Visible===false?'none':'block',overflow:p.ClipsDescendants?'hidden':'visible',zIndex:String(p.ZIndex||1),transform:`rotate(${p.Rotation||0}deg)`});
+    for (const mod of spec.modifiers || []) {
+      const v=mod.properties || {};
+      if (mod.className==='UICorner') n.style.borderRadius=`${(v.CornerRadius?.offset||0)*scale+(v.CornerRadius?.scale||0)*Math.min(width,height)}px`;
+      else if(mod.className==='UIStroke') n.style.border=`${v.Thickness*scale}px solid ${rgba(v.Color3,1-(v.Transparency||0))}`;
+      else if(mod.className==='UIGradient') {
+        const stops=(v.Color||[]).map((c,i)=>rgba(c.rgb,1-(v.Transparency?.[i]?.a||0))+' '+(c.p||0)*100+'%');
+        if(stops.length)n.style.background=`linear-gradient(${(v.Rotation||0)+90}deg,${stops.join(',')})`;
+      }
+    }
+    if(p.Text!==undefined && p.Text!=='') {
+      n.textContent=p.Text; Object.assign(n.style,{fontSize:`${p.TextSize*scale}px`,fontFamily:'Inter, sans-serif',fontWeight:p.FontFace?.weight==='Bold'?'700':'400',color:rgba(p.TextColor3,1-(p.TextTransparency||0)),textAlign:(p.TextXAlignment||'Left').toLowerCase(),whiteSpace:p.TextWrapped?'pre-wrap':'pre'});
+      if(p.TextYAlignment==='Center'){n.style.display='flex';n.style.alignItems='center';n.style.justifyContent=p.TextXAlignment==='Center'?'center':'flex-start';}
+    }
+    if(p.Image) {
+      const source=imageCache[p.Image];
+      if(source) Object.assign(n.style,{backgroundImage:`url(data:image/png;base64,${source.base64})`,backgroundSize:p.ScaleType==='Tile'?`${64*scale}px ${64*scale}px`:'contain',backgroundRepeat:p.ScaleType==='Tile'?'repeat':'no-repeat',backgroundPosition:'center'});
+      else if(p.Image.startsWith('__FIGTOBLOX')) {n.style.background='repeating-linear-gradient(45deg,#35415b,#35415b 6px,#253047 6px,#253047 12px)';n.title='Klik Load artwork untuk PNG source';}
+    }
+    parent.append(n); if(n.dataset.nodeId)nodes.set(n.dataset.nodeId,{element:n,spec,baseRotation:p.Rotation||0,baseBackground:n.style.background,baseImage:{backgroundRepeat:n.style.backgroundRepeat,backgroundSize:n.style.backgroundSize,backgroundPosition:n.style.backgroundPosition}});
+    for(const child of spec.children || []) drawNode(child,n,size.w,size.h);
+    if(spec.className==='TextButton'||spec.className==='ImageButton') {
+      n.style.cursor='pointer'; n.addEventListener('mouseenter',()=>trigger('hover',n.dataset.nodeId));n.addEventListener('mouseleave',()=>trigger('rest',n.dataset.nodeId));n.addEventListener('pointerdown',()=>trigger('press',n.dataset.nodeId));n.addEventListener('pointerup',()=>trigger('hover',n.dataset.nodeId));
+    }
+  }
+  function renderScene() {
+    if(!scene?.blueprint)return;
+    const [w,h]=el('motionResolution').value.split(',').map(Number), bp=scene.blueprint, ref=bp.screen || bp.canvas;
+    scale=bp.sizingMode==='offset'?1:Math.min(w/ref.w,h/ref.h);
+    const fluid=bp.sizingMode!=='offset'&&bp.layoutPolicy==='constraints';
+    if(bp.sizingMode!=='offset'&&bp.layoutPolicy==='design')scale=Math.min(1,scale);
+    if(fluid)scale=1;
+    const fit=Math.min((el('motionViewport').clientWidth||330)/w,230/h);
+    el('motionViewport').style.height=`${h*fit}px`;
+    Object.assign(el('motionDevice').style,{width:`${w}px`,height:`${h}px`,transform:`scale(${fit})`});
+    const sw=fluid?w*bp.canvas.w/ref.w:bp.canvas.w*scale,sh=fluid?h*bp.canvas.h/ref.h:bp.canvas.h*scale;
+    Object.assign(el('motionScene').style,{width:`${sw}px`,height:`${sh}px`,left:`${bp.sizingMode==='offset'?(ref.w-bp.canvas.w)/2:(w-sw)/2}px`,top:`${bp.sizingMode==='offset'?(ref.h-bp.canvas.h)/2:(h-sh)/2}px`});
+    nodes.clear(); el('motionScene').replaceChildren(); drawNode(bp.root,el('motionScene'),bp.canvas.w,bp.canvas.h); rebuildGroups(); paint(0);
+  }
+  function rebuildGroups() {
+    for(const node of nodes.values()){node.element.querySelectorAll(':scope > [data-motion-overlay]').forEach(n=>n.remove());node.element.style.background=node.baseBackground;Object.assign(node.element.style,node.baseImage);}
+    groups.clear();
+    for(const m of draft) {
+      const node=nodes.get(m.targetNodeId); if(!node)continue;
+      const g={...node,motion:m,elapsed:0,fromScale:1,currentScale:1,state:'rest',hiding:el('motionEvent').value==='hide'};
+      if(m.preset==='shine'||m.preset==='beam') {
+        const overlay=document.createElement('div');overlay.dataset.motionOverlay='1'; Object.assign(overlay.style,{position:'absolute',inset:'0',overflow:'hidden',borderRadius:'inherit',pointerEvents:'none',zIndex:'2'});g.pieces=[];
+        for(let i=0;i<(m.preset==='beam'?m.parameters.count:1);i++) {
+          const piece=document.createElement('div');Object.assign(piece.style,{position:'absolute',width:`${m.parameters.width*100}%`,height:m.preset==='beam'?'70%':'200%',background:`linear-gradient(${m.preset==='beam'?'0':'90'}deg,transparent,rgba(255,255,255,${m.parameters.opacity}),transparent)`,transform:`rotate(${m.preset==='beam'?-14:18}deg)`});overlay.append(piece);g.pieces.push(piece);
+        }node.element.append(overlay);g.overlay=overlay;
+      }
+      groups.set(m.targetNodeId+':'+m.preset,g);
+    }
+  }
+  function paint(dt) {
+    const transforms=new Map(), alphas=new Map(), reduced=el('motionReduced').checked;
+    for(const g of groups.values()) {
+      if(!reduced)g.elapsed+=dt;const m=g.motion;
+      const sampleTime=g.hiding?m.delayMs+Math.max(0,m.durationMs-Math.max(0,g.elapsed-m.delayMs)):g.elapsed;
+      let sample=M.evaluate(m,sampleTime,g.state);
+      if(m.preset==='buttonScale') {
+        const goal=g.state==='press'?m.parameters.pressScale:g.state==='hover'?m.parameters.scaleTo:1;
+        g.currentScale=g.fromScale+(goal-g.fromScale)*M.ease((g.elapsed-m.delayMs)/m.durationMs,m.easing.style,m.easing.direction); sample.scale=g.currentScale;
+      }
+      if(reduced)sample={scale:1,x:0,y:0,rotation:0,alpha:g.hiding?0:1,phase:0};
+      const t=transforms.get(g.element)||{scale:1,x:0,y:0,rotation:g.baseRotation};
+      const parentSize=g.element.parentElement;
+      const dx=sample.x*(m.parameters.unit==='parentFraction'?parentSize.clientWidth:scale),dy=sample.y*(m.parameters.unit==='parentFraction'?parentSize.clientHeight:scale);
+      if(m.preset!=='drift'){t.x+=dx;t.y+=dy;}if(m.preset!=='flow')t.rotation+=sample.rotation;t.scale*=sample.scale;transforms.set(g.element,t);
+      if(m.preset==='modal'||m.preset==='slide')alphas.set(g.element,(alphas.get(g.element)||1)*sample.alpha);
+      if(g.overlay){g.overlay.style.display=reduced?'none':'block';g.pieces.forEach((piece,i)=>{const phase=(sample.phase+i/g.pieces.length)%1;piece.style.left=`${m.preset==='beam'?(i+1)/(g.pieces.length+1)*100:(-m.parameters.width+phase*(1+m.parameters.width*2))*100}%`;piece.style.top=`${m.preset==='beam'?(1-phase*1.7)*100:-50}%`;});}
+      if(m.preset==='drift') {if(reduced)Object.assign(g.element.style,g.baseImage);else{g.element.style.backgroundRepeat='repeat';g.element.style.backgroundSize=`${Math.max(64,Math.abs(m.parameters.x||0))*scale}px ${Math.max(64,Math.abs(m.parameters.y||0))*scale}px`;g.element.style.backgroundPosition=`${dx}px ${dy}px`;}}
+      if(m.preset==='flow') {
+        const mod=g.spec.modifiers?.find(m=>m.className==='UIGradient'), stops=mod?.properties?.Color||[];
+        const colors=stops.map((c,i)=>rgba(c.rgb,1-(mod.properties.Transparency?.[i]?.a||0))+' '+(c.p||0)*100+'%');
+        if(colors.length)g.element.style.background=`linear-gradient(${90+(mod.properties.Rotation||0)+sample.rotation}deg,${colors.join(',')})`;
+      }
+    }
+    for(const node of nodes.values()) {const t=transforms.get(node.element)||{scale:1,x:0,y:0,rotation:node.baseRotation};node.element.style.transform=`translate(${t.x}px,${t.y}px) rotate(${t.rotation}deg) scale(${t.scale})`;node.element.style.opacity=String(alphas.get(node.element)??1);}
+  }
+  function frame(now) {
+    if(!playing)return;const dt=previous?Math.min(now-previous,100):0;previous=now;elapsed+=dt;paint(dt);el('motionScrub').value=String(elapsed%6000);raf=requestAnimationFrame(frame);
+  }
+  function pause(){playing=false;if(raf!==null)cancelAnimationFrame(raf);raf=null;previous=0;}
+  function trigger(state,nodeId) {for(const g of groups.values())if(!nodeId||g.motion.targetNodeId===nodeId){g.fromScale=g.currentScale;g.state=state;g.hiding=state==='hide';g.elapsed=0;}if(!playing){playing=true;raf=requestAnimationFrame(frame);}}
+  function sceneMessage(payload) {
+    if(!payload.ok||!payload.blueprint){pause();return;}
+    if(scene?.blueprint.root.attributes?.FigmaNodeId!==payload.blueprint.root.attributes?.FigmaNodeId)imageCache={};
+    scene=payload;Object.assign(imageCache,payload.images||{});saved=payload.blueprint.motions||[];draft=saved;
+    const current=targetId();el('motionTarget').replaceChildren();
+    function walk(n){const id=n.attributes?.FigmaNodeId;if(id){const option=document.createElement('option');option.value=id;option.textContent=n.name;el('motionTarget').append(option);}for(const c of n.children||[])walk(c);}
+    walk(payload.blueprint.root);if([...el('motionTarget').options].some(o=>o.value===current))el('motionTarget').value=current;
+    renderScene();loadEditor();notice(`${saved.length} saved motion · ${payload.blueprint.sizingMode||'legacy scale'} · preview approksimasi renderer; verifikasi di Roblox Play.`);
+  }
+  for(const [key,preset] of Object.entries(M.presets)){const option=document.createElement('option');option.value=key;option.textContent=preset.label;el('motionPreset').append(option);}
+  el('motionPreset').addEventListener('change',()=>{loadEditor(false);updateDraft();});el('motionTarget').addEventListener('change',()=>loadEditor());
+  for(const id of ['motionTrigger','motionDuration','motionDelay','motionRepeat','motionReverse','motionEase','motionDirection'])el(id).addEventListener('change',updateDraft);
+  el('motionResolution').addEventListener('change',renderScene);el('motionReduced').addEventListener('change',()=>paint(0));
+  el('motionPlay').addEventListener('click',()=>trigger(el('motionEvent').value));el('motionPause').addEventListener('click',pause);
+  el('motionReset').addEventListener('click',()=>{pause();elapsed=0;for(const g of groups.values()){g.elapsed=0;g.state='rest';g.currentScale=1;g.fromScale=1;g.hiding=false;}el('motionScrub').value='0';for(const node of nodes.values()){node.element.style.transform=`rotate(${node.baseRotation}deg)`;node.element.style.opacity='1';node.element.style.background=node.baseBackground;Object.assign(node.element.style,node.baseImage);}for(const g of groups.values())if(g.overlay)g.overlay.style.display='none';});
+  el('motionScrub').addEventListener('input',()=>{pause();elapsed=Number(el('motionScrub').value);for(const g of groups.values())g.elapsed=elapsed;paint(0);});
+  const request=type=>({type,rootId:scene?.blueprint.root.attributes?.FigmaNodeId,nodeId:targetId(),sizingMode:document.querySelector('input[name="sizingMode"]:checked').value,layoutPolicy:el('layoutPolicy').value});
+  el('motionLoad').addEventListener('click',()=>{post(request('MOTION_PREVIEW'));notice('Loading source artwork…');});
+  el('motionApply').addEventListener('click',()=>{try{const next=selectedSpec();const motions=M.validateList([...saved.filter(m=>m.targetNodeId===targetId()&&m.preset!==next.preset),next],targetId());post({...request('SET_NODE_MOTIONS'),motions});}catch(error){notice(error.message,true);}});
+  el('motionRemove').addEventListener('click',()=>post({...request('SET_NODE_MOTIONS'),motions:saved.filter(m=>m.targetNodeId===targetId()&&m.preset!==el('motionPreset').value)}));
+  el('motionClear').addEventListener('click',()=>post({...request('SET_NODE_MOTIONS'),motions:[]}));
+  el('resourceOpen').addEventListener('click',()=>post({type:'OPEN_RESOURCE_LIBRARY'}));
+  el('resourceImport').addEventListener('click',async()=>{
+    try {
+      const file=el('resourceFile').files[0];if(!file||!['image/png','image/jpeg'].includes(file.type)||file.size>10*1024*1024)throw new Error('Pilih PNG/JPG maksimal 10 MB.');
+      const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+      const image=await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=reject;image.src=data;});
+      post({...request('IMPORT_RESOURCE'),name:file.name,base64:data.split(',')[1],width:image.naturalWidth,height:image.naturalHeight,sourceUrl:el('resourceUrl').value,creator:el('resourceCreator').value,usageNote:el('resourceUsage').value});
+    }catch(error){notice(error.message,true);}
+  });
+  window.addEventListener('message',event=>{const msg=event.data?.pluginMessage;if(!msg)return;if(msg.type==='SELECTION_PREVIEW'||msg.type==='MOTION_SCENE')sceneMessage(msg);else if(msg.type==='MOTION_ERROR')notice(msg.error,true);});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+  document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>{if(tab.dataset.tab!=='motion')pause();else renderScene();}));
+  window.FigtoBloxPreview={setScene:sceneMessage,pause,trigger,sample:M.evaluate,getState:()=>({playing,elapsed,motionCount:groups.size,scale})};
+  loadEditor();
+})();
+
+</script>
+<script>(() => {
+  const footer=document.querySelector('.footer');
+  const controls=document.createElement('div');controls.style.cssText='display:flex;gap:6px;align-items:center';
+  const policy=document.createElement('select');policy.id='importPolicy';
+  for(const [value,label]of [['merge','Update existing'],['keepBoth','Keep both'],['replace','Replace managed UI'],['cancel','Cancel if exists']]){const o=document.createElement('option');o.value=value;o.textContent=label;policy.append(o);}
+  controls.append(policy);
+  const zip=document.createElement('button');zip.textContent='Export ZIP';controls.append(zip);footer.prepend(controls);
+  zip.onclick=()=>{zip.disabled=true;parent.postMessage({pluginMessage:{type:'EXPORT_HANDOFF',mode:modeSelect.value,sizingMode:sizingMode(),layoutPolicy:document.getElementById('layoutPolicy').value}},'*');};
+  // Capture export messages before the existing handler sends them to the bridge.
+  window.addEventListener('message',async event=>{
+    const msg=event.data?.pluginMessage;if(!msg)return;
+    if(msg.blueprint)msg.blueprint.importPolicy=policy.value;
+    if(msg.type!=='HANDOFF_PAYLOAD_READY')return;
+    try{
+      if(!msg.ok)throw Error(msg.error);
+      const response=await fetch(BRIDGE_URL+'/api/handoff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({blueprint:msg.blueprint,images:msg.images})});
+      if(!response.ok)throw Error('ZIP export failed: '+await response.text());
+      const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download='FigtoBlox-handoff.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      setStatus('ZIP ready: blueprint, PNGs and mapping manifest.','var(--ok)');
+    }catch(err){setStatus(err.message,'var(--err)');}finally{zip.disabled=false;}
+  },true);
+})();
+</script></body>
+</html>

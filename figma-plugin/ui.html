@@ -68,6 +68,23 @@
     .dot.ok { background: var(--ok); }
     .dot.warn { background: var(--warn); }
     .dot.err { background: var(--err); }
+    .sizing-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .sizing-toggle { display:flex; border:1px solid var(--stroke); border-radius:6px; overflow:hidden; }
+    .sizing-toggle label { cursor:pointer; }
+    .sizing-toggle input { position:absolute; opacity:0; }
+    .sizing-toggle span { display:block; padding:5px 12px; background:var(--field); color:var(--dim); }
+    .sizing-toggle input:checked + span { background:var(--accent); color:var(--text); }
+    .sizing-toggle input:focus-visible + span { outline:2px solid var(--lilac); outline-offset:-2px; }
+    .motion-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .motion-grid label, .motion-field { display:flex; flex-direction:column; gap:4px; color:var(--dim); font-size:10px; }
+    .motion-controls { display:flex; gap:5px; flex-wrap:wrap; margin:8px 0; }
+    .motion-controls button { padding:5px 8px; font-size:10px; }
+    #motionViewport { position:relative; overflow:hidden; min-height:150px; background:#10141d; border:1px solid var(--stroke); border-radius:6px; }
+    #motionDevice { position:absolute; transform-origin:top left; overflow:hidden; background:#172131; }
+    #motionScene { position:absolute; }
+    .motion-node { position:absolute; box-sizing:border-box; transform-origin:center; white-space:pre-wrap; line-height:1.2; }
+    #motionNotice { font-size:10px; color:var(--dim); line-height:1.45; margin:6px 0; }
+    #motionList { font-size:10px; color:var(--dim); line-height:1.6; margin-bottom:8px; }
 
     .summary-bar {
       padding: 10px 14px;
@@ -299,6 +316,19 @@
       </select>
     </div>
     <div class="stats-chips">
+      <div class="sizing-row">
+        <span>Layout units</span>
+        <div class="sizing-toggle" role="group" aria-label="Export layout units">
+          <label><input type="radio" name="sizingMode" value="scale" checked /><span>Scale</span></label>
+          <label><input type="radio" name="sizingMode" value="offset" /><span>Offset</span></label>
+        </div>
+      </div>
+    </div>
+    <div id="sizingHint" style="color:var(--dim);font-size:10px;">Mengikuti ukuran parent; proporsi desain dipertahankan.</div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;">Resize behavior
+      <select id="layoutPolicy" style="flex:1;"><option value="fit">Fit proportional</option><option value="design">Design 1:1 · shrink only</option><option value="constraints">Figma constraints · fluid</option></select>
+    </label>
+    <div class="stats-chips">
       <span class="chip">Ukuran: <strong id="statSize">-</strong></span>
       <span class="chip">Instances: <strong id="statNodes">0</strong></span>
       <span class="chip">Gambar PNG: <strong id="statImages">0</strong></span>
@@ -309,10 +339,49 @@
   <div class="tabs">
     <div class="tab active" data-tab="tree">Structure Tree</div>
     <div class="tab" data-tab="diag">Diagnostics & Tags</div>
+    <div class="tab" data-tab="motion">Motion</div>
     <div class="tab" data-tab="settings">Open Cloud & Studio</div>
   </div>
 
   <div class="content">
+    <div class="pane" id="pane-motion">
+      <div class="card">
+        <div class="card-title">Motion preview</div>
+        <div class="motion-grid">
+          <label>Preview viewport<select id="motionResolution"><option value="640,360">640 × 360</option><option value="960,540">960 × 540</option><option value="844,390">844 × 390</option><option value="390,844">390 × 844</option></select></label>
+          <label>Playback<select id="motionEvent"><option value="show">Show / Idle</option><option value="hide">Hide</option><option value="hover">Hover</option><option value="press">Press</option><option value="rest">Release</option></select></label>
+        </div>
+        <div class="motion-controls"><button id="motionLoad">Load artwork</button><button id="motionPlay">Play</button><button id="motionPause">Pause</button><button id="motionReset">Reset</button><label style="font-size:10px;"><input id="motionReduced" type="checkbox" /> Reduced motion</label></div>
+        <div id="motionViewport"><div id="motionDevice"><div id="motionScene"></div></div></div>
+        <label class="motion-field">Timeline <input id="motionScrub" type="range" min="0" max="6000" step="10" value="0" /></label>
+        <div id="motionNotice">Pilih frame untuk preview. Artwork dimuat sekali, bukan setiap frame animasi.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Motion editor</div>
+        <label class="motion-field">Target layer<select id="motionTarget"></select></label>
+        <div id="motionList"></div>
+        <div class="motion-grid">
+          <label>Preset<select id="motionPreset"></select></label>
+          <label>Trigger<select id="motionTrigger"><option value="hover">Hover</option><option value="press">Press</option><option value="show">Show</option><option value="hide">Hide</option><option value="idle">Idle</option></select></label>
+          <label>Duration (ms)<input id="motionDuration" type="number" min="20" max="60000" value="150" /></label>
+          <label>Delay (ms)<input id="motionDelay" type="number" min="0" max="60000" value="0" /></label>
+          <label>Easing<select id="motionEase"><option>Linear</option><option selected>Quad</option><option>Sine</option></select></label>
+          <label>Direction<select id="motionDirection"><option>In</option><option selected>Out</option><option>InOut</option></select></label>
+          <label>Repeat (-1 = loop)<input id="motionRepeat" type="number" min="-1" max="100" value="0" /></label>
+          <label>Reverse<input id="motionReverse" type="checkbox" /></label>
+        </div>
+        <div id="motionParameters" class="motion-grid" style="margin-top:8px;"></div>
+        <div class="motion-controls"><button id="motionApply" style="background:var(--accent);">Apply preset</button><button id="motionRemove">Remove preset</button><button id="motionClear">Clear target motions</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Resource artwork</div>
+        <p style="font-size:10px;color:var(--dim);margin-bottom:8px;">Import PNG/JPG sebagai layer editable di target Frame. Pilih artwork itu untuk Drift, Shine atau Beam.</p>
+        <label class="motion-field">Resource page URL<input id="resourceUrl" type="url" placeholder="https://ui-resources.com/..." /></label>
+        <div class="motion-grid" style="margin:8px 0;"><label>Creator<input id="resourceCreator" type="text" /></label><label>Usage / credit note<input id="resourceUsage" type="text" /></label></div>
+        <input id="resourceFile" type="file" accept="image/png,image/jpeg" />
+        <div class="motion-controls"><button id="resourceOpen">Open UI Resources</button><button id="resourceImport">Import artwork</button></div>
+      </div>
+    </div>
     <!-- TAB 1: STRUCTURE TREE -->
     <div class="pane active" id="pane-tree">
       <div id="treeContainer" style="color:var(--dim);font-size:11.5px;">
@@ -392,10 +461,12 @@
     <div class="status-line" id="statusLine">Siap mengekspor desain.</div>
   </div>
 
+  <!-- FTB_MOTION_CORE -->
   <script>
     const BRIDGE_URL = "http://localhost:8790";
     let currentBlueprint = null;
     let bridgeOnline = false;
+    let documentContext=null, bridgePolling=false;
     let lastExecutedReqId = null;
 
     const bridgeDot = document.getElementById("bridgeDot");
@@ -409,6 +480,19 @@
     const diagContainer = document.getElementById("diagContainer");
     const statusLine = document.getElementById("statusLine");
     const modeSelect = document.getElementById("modeSelect");
+    const sizingInputs = document.querySelectorAll('input[name="sizingMode"]');
+    function sizingMode() { return document.querySelector('input[name="sizingMode"]:checked').value; }
+    function showSizingHint() {
+      document.getElementById('layoutPolicy').disabled=sizingMode()==='offset';
+      document.getElementById("sizingHint").textContent = sizingMode() === "scale"
+        ? ({fit:"Membesar/mengecil mengikuti viewport; proporsi dipertahankan.",design:"Ukuran desain maksimal 1:1; mengecil proporsional di viewport kecil.",constraints:"Parent fluid; child mengikuti pin/stretch Figma, teks dan margin tetap piksel."}[document.getElementById('layoutPolicy').value])
+        : "Ukuran dan posisi piksel tetap sesuai artboard; tidak mengecil otomatis di layar kecil.";
+    }
+    sizingInputs.forEach(input => input.addEventListener("change", () => {
+      showSizingHint();
+      parent.postMessage({pluginMessage: {type: "SET_SIZING_MODE", sizingMode: sizingMode(), layoutPolicy:document.getElementById('layoutPolicy').value, mode: modeSelect.value}}, "*");
+    }));
+    document.getElementById('layoutPolicy').addEventListener('change',()=>{showSizingHint();parent.postMessage({pluginMessage:{type:'SET_SIZING_MODE',sizingMode:sizingMode(),layoutPolicy:document.getElementById('layoutPolicy').value,mode:modeSelect.value}},'*');});
     const codeBox = document.getElementById("codeBox");
     const exportCodeText = document.getElementById("exportCodeText");
     const liveRevText = document.getElementById("liveRevText");
@@ -434,6 +518,7 @@
 
     // Check Local Bridge health periodically + run queued Figma scripts
     async function checkBridgeStatus() {
+      if(bridgePolling)return;bridgePolling=true;
       try {
         const res = await fetch(`${BRIDGE_URL}/api/status`);
         if (!res.ok) throw new Error("HTTP " + res.status);
@@ -451,15 +536,25 @@
           document.getElementById("cfgCreatorType").value = data.creatorType;
         }
 
+        // Registered polls never read the shared legacy queue.
+        data.pendingFigmaExec=null;
+        if(documentContext){
+          const poll=await fetch(`${BRIDGE_URL}/api/figma/poll`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(documentContext)});
+          if(!poll.ok)throw Error('Document registration failed');
+          data.pendingFigmaExec=(await poll.json()).pendingFigmaExec;
+        }
         if (data.pendingFigmaExec && data.pendingFigmaExec.reqId && data.pendingFigmaExec.reqId !== lastExecutedReqId) {
           lastExecutedReqId = data.pendingFigmaExec.reqId;
           setStatus("🎨 Menerapkan perubahan desain langsung di kanvas Figma…", "var(--lilac)");
           parent.postMessage(
             {
               pluginMessage: {
-                type: "EXECUTE_FIGMA_CODE",
+                type: data.pendingFigmaExec.operation === "export" ? "EXPORT_NODE_FOR_MCP" : "EXECUTE_FIGMA_CODE",
                 reqId: data.pendingFigmaExec.reqId,
                 code: data.pendingFigmaExec.code,
+                options: data.pendingFigmaExec.options,
+                documentKey: data.pendingFigmaExec.documentKey,
+                sessionId: data.pendingFigmaExec.sessionId,
                 mode: modeSelect.value,
               },
             },
@@ -470,7 +565,7 @@
         bridgeOnline = false;
         bridgeDot.className = "dot warn";
         bridgeText.textContent = "Bridge Offline (Mode JSON Manual)";
-      }
+      } finally {bridgePolling=false;}
     }
     checkBridgeStatus();
     setInterval(checkBridgeStatus, 1500);
@@ -490,7 +585,7 @@
 
         const left = document.createElement("div");
         left.className = "tree-left";
-        const nodeId = node.attributes?.FigmaNodeId;
+        const nodeId = node.attributes?.FigmaNodeId?.split('::')[0];
         if (nodeId) {
           left.addEventListener("click", () => {
             parent.postMessage({ pluginMessage: { type: "SELECT_NODE", nodeId } }, "*");
@@ -509,7 +604,7 @@
         left.appendChild(nameSpan);
         row.appendChild(left);
 
-        if (nodeId && depth > 0) {
+        if (nodeId) {
           const sel = document.createElement("select");
           sel.className = "override-sel";
           [
@@ -518,6 +613,10 @@
             ["image", "Bake PNG"],
             ["scroll", "Scroll"],
             ["textbox", "TextBox"],
+            ["frame", "Frame"],
+            ["canvas", "CanvasGroup"],
+            ["viewport", "ViewportFrame"],
+            ["exclude", "Exclude"],
           ].forEach(([val, label]) => {
             const opt = document.createElement("option");
             opt.value = val;
@@ -552,13 +651,15 @@
     function renderDiagnostics(warnings) {
       diagContainer.innerHTML = "";
       if (!Array.isArray(warnings) || warnings.length === 0) {
-        diagContainer.innerHTML = `<div style="color:var(--ok);">✓ Semua font dan properti siap dikonversi tanpa masalah.</div>`;
+        diagContainer.innerHTML = `<div style="color:var(--ok);">✓ Tidak ada masalah terdeteksi. Periksa hasil visual di Studio setelah import.</div>`;
         return;
       }
       warnings.forEach((w) => {
         const div = document.createElement("div");
         div.className = "warn-item";
         div.textContent = `[${w.code}] ${w.detail}`;
+        if(w.nodeId){const select=document.createElement('button');select.textContent='Show layer';select.onclick=()=>parent.postMessage({pluginMessage:{type:'SELECT_NODE',nodeId:w.nodeId}},'*');div.appendChild(select);}
+        if(w.action){const fix=document.createElement('button');fix.textContent=w.action==='include-layer'?'Include layer':w.action==='scroll-reset'?'Reset':'Fix scroll';fix.onclick=()=>parent.postMessage({pluginMessage:w.action==='include-layer'?{type:'SET_LAYER_OVERRIDE',nodeId:w.nodeId,override:'auto',mode:modeSelect.value}:{type:'SCROLL_FIX',nodeId:w.nodeId,reset:w.action==='scroll-reset',mode:modeSelect.value}},'*');div.appendChild(fix);}
         diagContainer.appendChild(div);
       });
     }
@@ -592,6 +693,8 @@
         {
           pluginMessage: {
             type: "EXPORT_FOR_BRIDGE",
+            layoutPolicy:document.getElementById('layoutPolicy').value,
+            sizingMode: sizingMode(),
             mode: modeSelect.value,
             exportScale: 2,
           },
@@ -605,6 +708,8 @@
         {
           pluginMessage: {
             type: "EXPORT_FOR_JSON",
+            layoutPolicy:document.getElementById('layoutPolicy').value,
+            sizingMode: sizingMode(),
             mode: modeSelect.value,
           },
         },
@@ -672,9 +777,16 @@
     // Receive messages from Figma sandbox
     window.onmessage = async (event) => {
       const msg = event.data?.pluginMessage;
+      if(msg?.blueprint)msg.blueprint.importPolicy=document.getElementById('importPolicy')?.value||'merge';
       if (!msg) return;
 
-      if (msg.type === "SELECTION_PREVIEW") {
+      if(msg.type==='DOCUMENT_CONTEXT'){documentContext={sessionId:msg.sessionId,documentKey:msg.documentKey,fileName:msg.fileName};checkBridgeStatus();return;}
+      if(msg.type==='BRIDGE_TICK'){checkBridgeStatus();return;}
+      if (msg.type === "EXPORT_SETTINGS") {
+        sizingInputs.forEach(input => { input.checked = input.value === msg.sizingMode; });
+        document.getElementById('layoutPolicy').value=msg.layoutPolicy||'fit';
+        showSizingHint();
+      } else if (msg.type === "SELECTION_PREVIEW") {
         if (!msg.ok) {
           selTitle.textContent = "Belum ada Frame dipilih";
           statSize.textContent = "-";
@@ -682,6 +794,7 @@
           statImages.textContent = "0";
           statWarnings.textContent = "0";
           treeContainer.textContent = msg.error;
+          if(msg.excludedNodeId){const restore=document.createElement('button');restore.textContent='Reset selected layer override';restore.onclick=()=>parent.postMessage({pluginMessage:{type:'SET_LAYER_OVERRIDE',nodeId:msg.excludedNodeId,override:'auto',mode:modeSelect.value}},'*');treeContainer.appendChild(restore);}
           return;
         }
         currentBlueprint = msg.blueprint;
@@ -753,7 +866,7 @@
         }
       } else if (msg.type === "EXECUTE_FIGMA_CODE_RESULT") {
         if (msg.ok) {
-          setStatus("✓ Style Main HUD (Casual Kit: Golden-Cream Bezel + Candy Glossy) berhasil diterapkan!", "var(--ok)");
+          setStatus("✓ Operasi Figma selesai pada dokumen ini.", "var(--ok)");
         } else {
           setStatus("Gagal menjalankan script Figma: " + msg.error, "var(--err)");
         }
@@ -763,6 +876,7 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               reqId: msg.reqId,
+              sessionId: documentContext?.sessionId,
               ok: msg.ok,
               result: msg.result,
               error: msg.error,
@@ -776,5 +890,6 @@
 
     parent.postMessage({ pluginMessage: { type: "INIT", mode: "hybrid" } }, "*");
   </script>
+  <!-- FTB_MOTION_PREVIEW -->
 </body>
 </html>

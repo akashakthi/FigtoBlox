@@ -1,6 +1,14 @@
 # FigtoBlox — Private Figma ↔ Roblox Studio UI Bridge
 
+Polish 1.1: native Grid/Wrap/flex, Hug dalam Offset/Constraints, scroll dinamis, mixed RichText, layered artwork/mask/shadow, diagnostics Fix/Reset, ZIP handoff, Assets gallery/history dan transaksi import. [Panduan, batas fitur dan bukti pengujian](docs/POLISH_GUIDE.md). Scroll dan motion pada Achievement sudah diuji di Play; ZIP lewat bridge aktif, gallery dan ketahanan Live masih perlu verifikasi lanjutan.
+
 **FigtoBlox** adalah *toolchain* pribadi untuk mengonversi desain UI dari **Figma** menjadi hierarki instance **Roblox Studio** (`ScreenGui`, `SurfaceGui`, `BillboardGui`) yang tetap *editable*, presisi, mendukung *auto-upload* gambar via Roblox Open Cloud, serta memiliki fitur **Live Sync (In-Place Diffing)** yang tidak menimpa *script* atau perubahan manual di Studio.
+
+Tambahan 18 Oktober 2026: toggle **Scale/Offset**, resize **Fit / Design 1:1 shrink-only / Figma constraints**, sembilan preset animasi dengan preview panel dan runtime Roblox, serta skill Codex/Hermes `figtoblox`, `juice-animation` dan `game-ui-ux`. [Panduan fitur](docs/RESPONSIVE_MOTION_GUIDE.md), [bukti pengujian dan batas](docs/RESPONSIVE_MOTION_VERIFICATION.md). Library privat UI Resources tersedia di [gallery offline](library/ui-resources/index.html), dengan [provenance/ketentuan](library/ui-resources/README.md).
+
+Skill [game-ui-ux](skills/game-ui-ux/SKILL.md) memilih dan mengadaptasi panduan UI UX Pro Max + taste-skill untuk HUD/menu/game UI: mulai dari nol atau referensi, bangun di Figma, buat prototype, lalu export dan verifikasi di Roblox. [Sumber, versi dan keputusan adaptasi](skills/game-ui-ux/references/sources.md) serta snapshot dan lisensi MIT ada di `third_party/design-skills/`. Dataset/CLI upstream tidak ikut dipasang. [Fixture achievement](fixtures/achievement/README.md) menunjukkan batas artwork hybrid, kontrol native dan adapter prototype.
+
+MCP mendukung **beberapa file Figma sekaligus** dan batch edit (12 tool). [Panduan dan hasil tes dua dokumen](docs/MULTIFILE_FIGMA.md). UI achievement terbaru dibangun ulang dengan frame/teks/control native serta [artwork dekorasi hasil generate](fixtures/achievement/generated/README.md), tanpa potongan screenshot.
 
 ---
 
@@ -17,6 +25,7 @@
 5. [Alur Penggunaan Sehari-hari](#5-alur-penggunaan-sehari-hari)
 6. [Konvensi Layer & Tag Interaksi](#6-konvensi-layer--tag-interaksi)
 7. [Dokumen Perencanaan & Analisis Referensi](#7-dokumen-perencanaan--analisis-referensi)
+8. [MCP untuk Codex & Hermes](#8-mcp-untuk-codex--hermes)
 
 ---
 
@@ -115,7 +124,7 @@ File hasil build (`figma-plugin/dist/code.js`) **sudah disertakan langsung di re
 2. Buka file desain kamu, lalu klik menu **Plugins** → **Development** → **Import plugin from manifest...**
 3. Pilih file [`figma-plugin/manifest.json`](./figma-plugin/manifest.json) dari folder project ini.
 4. Untuk menjalankan plugin: klik kanan di kanvas → **Plugins** → **Development** → **FigtoBlox — Roblox UI Bridge**.
-5. *(Opsional)* Jika kamu mengedit [`figma-plugin/src/code.js`](./figma-plugin/src/code.js), jalankan `node figma-plugin/build.mjs` untuk memperbarui `dist/code.js`.
+5. *(Opsional)* Setelah mengedit source code/UI/shared motion, jalankan `node figma-plugin/build.mjs` untuk memperbarui `dist/code.js` dan `dist/ui.html`. Manifest memakai kedua hasil build ini. Buka ulang plugin agar source terbaru termuat.
 
 ### C. Memasang Plugin di Roblox Studio
 File plugin siap pakai ([`dist/FigtoBlox.rbxm`](./dist/FigtoBlox.rbxm)) **sudah disertakan di repository** (dan di PC ini sudah otomatis terpasang di `%LOCALAPPDATA%\Roblox\Plugins\FigtoBlox.rbxm`):
@@ -183,5 +192,25 @@ Kamu bisa mengatur perilaku elemen langsung dari panel plugin atau dengan menamb
 
 ## 7. Dokumen Perencanaan & Analisis Referensi
 
+- **[RESPONSIVE_ANIMATION_PLAN.md](docs/RESPONSIVE_ANIMATION_PLAN.md):** Plan Scale/Offset, resource artwork, preview tween Figma dan export animasi Roblox; mencatat checkpoint draft sizing dan tahapan verifikasi.
+
+- **[MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md):** Setup konektor MCP lokal, 12 tool termasuk multi-file/batch, tiga skill Codex/Hermes, dan pengujian.
+- **[MCP_VERIFICATION.md](docs/MCP_VERIFICATION.md):** Hasil tes otomatis, import/reimport live, custom script preservation dan batas pengujian.
+- **[FIGBLOX_FRAMEWISP_COMPARISON.md](docs/FIGBLOX_FRAMEWISP_COMPARISON.md):** Kelebihan/kekurangan kedua produk, arah gabungan FigtoBlox dan batas implementasi aktual.
+
 - **[FIGMA_ROBLOX_PRIVATE_PLUGIN_PLAN.md](docs/FIGMA_ROBLOX_PRIVATE_PLUGIN_PLAN.md):** Dokumen rencana induk (*master plan*), pembagian prioritas fitur (**P0, P1, P2, P3**), aturan integrasi repo, dan kriteria pengujian (*acceptance criteria*).
 - **[REFERENCE_ANALYSIS.md](docs/REFERENCE_ANALYSIS.md):** Catatan teknis hasil analisis statis terhadap arsitektur plugin referensi (`Framewisp.rbxm`), mencakup struktur JSON Blueprint, rumus kalibrasi font, algoritma rekonsiliasi *Live Sync*, dan konversi *Scale ↔ Offset*.
+
+## 8. MCP untuk Codex & Hermes
+
+`mcp-server/` menghubungkan AI ke exporter FigtoBlox dan importer Studio existing. AI bisa inspect Figma, preview blueprint, kirim ke satu Studio tujuan, dan membaca konfirmasi import. Jalur ini menggunakan plugin **FigtoBlox** (`figma-plugin/manifest.json`); modul **Figma Desktop Bridge** tetap jalur WebSocket terpisah.
+
+```powershell
+npm --prefix mcp-server install --ignore-scripts
+node figma-plugin/build.mjs
+node bridge-local/server.mjs
+```
+
+Pasang konfigurasi MCP dan skill `figtoblox`, `juice-animation`, `game-ui-ux` ke Codex/Hermes dengan `scripts/install_mcp.py` menggunakan Python 3.11+ dengan PyYAML. Installer membuat backup dan mempertahankan konfigurasi integrasi lain. Detail instalasi, probe, dan checklist live ada di **[MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md)**.
+
+Jalankan `npm --prefix mcp-server test` untuk tes otomatis. Tes ini memakai simulasi receiver/Plugin API; screenshot, import live, custom script preservation dan Play perlu diverifikasi terpisah. Status `pending` berarti antre, sedangkan `applied` berarti Studio telah mengirim ACK untuk revisi tersebut.

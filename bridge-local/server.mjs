@@ -4,13 +4,16 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { HUD_RESTYLE_SCRIPT } from "./hud-restyle-script.mjs";
+import { FigmaSessions } from "./figma-sessions.mjs";
+import { processArtwork } from "./artwork.mjs";
+import { makeHandoff } from "./handoff.mjs";
 
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
-const DATA_DIR = path.join(__dirname, "data");
-const CACHE_DIR = path.join(__dirname, "cache");
+const DATA_DIR = process.env.FIGTOBLOX_DATA_DIR || path.join(__dirname, "data");
+const CACHE_DIR = process.env.FIGTOBLOX_CACHE_DIR || path.join(__dirname, "cache");
 const IMAGES_DIR = path.join(DATA_DIR, "images");
 const EXPORTS_DIR = path.join(DATA_DIR, "exports");
 const CACHE_FILE = path.join(CACHE_DIR, "image-cache.json");
@@ -47,6 +50,9 @@ let envConfig = {
   ...parseEnvFile(ENV_PATH),
   ...parseEnvFile(path.join(__dirname, ".env")),
 };
+for (const key of Object.keys(envConfig)) {
+  if (process.env[key] !== undefined) envConfig[key] = process.env[key];
+}
 
 function saveEnvConfig(updates) {
   envConfig = { ...envConfig, ...updates };
@@ -82,7 +88,8 @@ function saveImageCache() {
 // ---------------------------------------------------------------------------
 const blueprintsByCode = new Map(); // code (e.g. "SHOP01") -> { code, rev, seq, transferId, blueprint, updatedAt }
 const blueprintsByTransfer = new Map(); // transferId ("lt_<48hex>") -> same entry
-let globalLiveSeq = 0;
+// A bridge reload must not leave a still-open Studio ignoring every new low sequence.
+let globalLiveSeq = Date.now();
 const liveQueue = []; // [{ seq, rev, transferId, name, status, updatedAt }]
 const studioReceivers = new Map(); // receiverId -> { lastSeen, active, liveSync, autoSync }
 
@@ -93,7 +100,7 @@ let latestStudioCapture = null; // { seq, state, payload, error, createdAt }
 
 // Live Figma Plugin API script execution queue (via FigtoBlox plugin UI)
 let figmaExecSeq = 0;
-let currentFigmaExec = null; // { reqId, code, createdAt, resolve, timer }
+const figmaSessions = new FigmaSessions();
 
 
 function makeTransferId(seed) {
@@ -116,6 +123,7 @@ function registerBlueprint(bp, options = {}) {
   const docKey = bp?.documentKey || "local";
   const identitySeed = `${docKey}:${rootId}`;
   const code = (options.code || bp.code || makeShortCode(identitySeed)).toUpperCase();
+  if (!/^[A-Z0-9_-]{1,64}$/.test(code)) throw new Error("Invalid blueprint code");
   const transferId = options.transferId || bp.transferId || makeTransferId(identitySeed);
 
   const prev = blueprintsByCode.get(code) || blueprintsByTransfer.get(transferId);
@@ -155,7 +163,7 @@ function registerBlueprint(bp, options = {}) {
     // Supersede older un-acknowledged items for the same transferId
     for (let i = liveQueue.length - 1; i >= 0; i--) {
       if (liveQueue[i].transferId === transferId && liveQueue[i].status === "pending") {
-        liveQueue.splice(i, 1);
+        liveQueue[i].status = "superseded";
       }
     }
     liveQueue.push({
@@ -165,8 +173,10 @@ function registerBlueprint(bp, options = {}) {
       code,
       name: entry.name,
       status: "pending",
+      receiverId: options.receiverId || null,
       updatedAt: entry.updatedAt,
     });
+    if (liveQueue.length > 500) liveQueue.splice(0, liveQueue.length - 500);
   }
 
   return entry;
@@ -389,7 +399,36 @@ const server = http.createServer(async (req, res) => {
   const pathname = parsedUrl.pathname;
 
   try {
+    // Project fixture artwork only; never expose arbitrary paths or configuration.
+    const achievementAsset=pathname.match(/^\/assets\/achievement\/(medal-v1|icons-v1|book-frame-v1|backdrop-v1)\.png$/);
+    if(req.method==='GET'&&achievementAsset){
+      const asset=path.join(ROOT_DIR,'fixtures','achievement','generated',achievementAsset[1]+'.png');
+      if(!fs.existsSync(asset))return sendJson(res,404,{error:'asset_not_found'});
+      res.writeHead(200,{'Content-Type':'image/png','Access-Control-Allow-Origin':'*','Cache-Control':'public, max-age=3600'});return res.end(fs.readFileSync(asset));
+    }
     // 1. Health & Bridge Status (for Figma Plugin UI & CLI)
+    if (req.method === "GET" && pathname === "/api/mcp/status") {
+      const now = Date.now();
+      return sendJson(res, 200, {
+        ok: true, service: "figtoblox-bridge-local", mcpProtocol: 1,
+        openCloudConfigured: Boolean(envConfig.ROBLOX_API_KEY && envConfig.ROBLOX_CREATOR_ID),
+        figmaRequestPending: figmaSessions.requests.size > 0,
+        figmaDocuments: figmaSessions.list(),
+        receivers: Array.from(studioReceivers, ([receiverId, rec]) => ({
+          receiverId, active: rec.active, liveSync: rec.liveSync, autoSync: rec.autoSync,
+          online: now - rec.lastSeen < 15000,
+          ready: now - rec.lastSeen < 15000 && rec.active && rec.liveSync && rec.autoSync,
+        })),
+        exports: Array.from(blueprintsByCode.values(), ({code, name, rev, seq, transferId}) => ({code, name, rev, seq, transferId})),
+      });
+    }
+    const receiptMatch = pathname.match(/^\/api\/mcp\/transfers\/(lt_[0-9a-f]{48})$/);
+    if (req.method === "GET" && receiptMatch) {
+      const seq = Number(parsedUrl.searchParams.get("seq"));
+      const item = liveQueue.find(item => item.transferId === receiptMatch[1] && item.seq === seq);
+      if (!item) return sendJson(res, 404, {ok: false, error: "transfer_receipt_not_found"});
+      return sendJson(res, 200, {ok: true, ...item});
+    }
     if (req.method === "GET" && (pathname === "/" || pathname === "/health" || pathname === "/api/status")) {
       const now = Date.now();
       let activeStudioCount = 0;
@@ -408,9 +447,7 @@ const server = http.createServer(async (req, res) => {
           : "",
         activeStudioCount,
         cachedImagesCount: Object.keys(imageCache).length,
-        pendingFigmaExec: currentFigmaExec
-          ? { reqId: currentFigmaExec.reqId, code: currentFigmaExec.code }
-          : null,
+        pendingFigmaExec: figmaSessions.online().length ? null : figmaSessions.peek('legacy'),
         exports: Array.from(blueprintsByCode.values()).map((e) => ({
           code: e.code,
           transferId: e.transferId,
@@ -443,9 +480,24 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if(req.method === "POST" && pathname === "/api/handoff") {
+      const body=await readJsonBody(req);
+      if(!body.blueprint?.root||!body.blueprint?.canvas)return sendJson(res,400,{error:"Blueprint required"});
+      const bytes=makeHandoff(body.blueprint,body.images);
+      res.writeHead(200,{"Content-Type":"application/zip","Content-Disposition":"attachment; filename=FigtoBlox-handoff.zip"});res.end(Buffer.from(bytes));return;
+    }
     // 3. Receive Export from Figma Plugin (Blueprint + Optional Base64 Images)
     if (req.method === "POST" && pathname === "/api/export") {
       const body = await readJsonBody(req);
+      if (body.code !== undefined && (typeof body.code !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(body.code))) {
+        return sendJson(res, 400, {error: "Invalid export code"});
+      }
+      if (body.receiverId) {
+        const receiver = studioReceivers.get(body.receiverId);
+        if (!receiver || Date.now() - receiver.lastSeen >= 15000 || !receiver.active || !receiver.liveSync || !receiver.autoSync) {
+          return sendJson(res, 409, {error: "studio_receiver_not_ready"});
+        }
+      }
       const bp = body.blueprint;
       if (!bp || typeof bp !== "object" || !bp.root || !bp.canvas) {
         return sendJson(res, 400, { error: "Blueprint tidak valid (root/canvas wajib ada)." });
@@ -458,9 +510,9 @@ const server = http.createServer(async (req, res) => {
 
       for (const [placeholderKey, imgItem] of Object.entries(images)) {
         if (!imgItem || typeof imgItem.base64 !== "string") continue;
-        const buf = Buffer.from(imgItem.base64, "base64");
-        const hash =
-          imgItem.hash || crypto.createHash("sha256").update(buf).digest("hex").slice(0, 32);
+        let buf = Buffer.from(imgItem.base64, "base64");
+        if(imgItem.cleanEdges || imgItem.tintMask)buf=processArtwork(buf,imgItem).bytes;
+        const hash = crypto.createHash("sha256").update(buf).digest("hex");
         const localPngPath = path.join(IMAGES_DIR, `${hash}.png`);
         if (!fs.existsSync(localPngPath)) {
           fs.writeFileSync(localPngPath, buf);
@@ -516,6 +568,7 @@ const server = http.createServer(async (req, res) => {
       const entry = registerBlueprint(bp, {
         code: body.code,
         enqueueLive: body.live !== false,
+        receiverId: body.receiverId,
       });
 
       // Save manifest of images for this export
@@ -582,7 +635,7 @@ const server = http.createServer(async (req, res) => {
       await readJsonBody(req);
       // Local bridge accepts any L-XXXXXX code and returns a valid hex token
       return sendJson(res, 200, {
-        token: "f1670b10x00000000000000000000000",
+        token: "f1670b10000000000000000000000000",
       });
     }
 
@@ -601,7 +654,7 @@ const server = http.createServer(async (req, res) => {
       });
 
       const pendingItems = liveQueue
-        .filter((item) => item.status === "pending")
+        .filter((item) => item.status === "pending" && (!item.receiverId || item.receiverId === receiverId))
         .map((item) => ({
           seq: item.seq,
           rev: item.rev,
@@ -634,12 +687,26 @@ const server = http.createServer(async (req, res) => {
       if (!entry) {
         return sendJson(res, 404, { error: "live_transfer_not_found" });
       }
+      const item = liveQueue.find(item => item.transferId === transferId && item.seq === entry.seq);
+      if (item?.receiverId && item.receiverId !== parsedUrl.searchParams.get("receiverId")) {
+        return sendJson(res, 403, {error: "wrong_studio_receiver"});
+      }
+      const requestedRev = parsedUrl.searchParams.get("rev");
+      if (requestedRev && Number(requestedRev) !== entry.rev) {
+        return sendJson(res, 409, {error: "live_superseded"});
+      }
       return sendJson(res, 200, entry.blueprint);
     }
 
     // 10. Studio Live Sync: POST /live/ack
     if (req.method === "POST" && pathname === "/live/ack") {
       const body = await readJsonBody(req);
+      const receipt = liveQueue.find(item => item.transferId === body.transferId && item.seq === body.seq);
+      if (receipt?.receiverId && receipt.receiverId !== body.receiverId) {
+        return sendJson(res, 403, {error: "wrong_studio_receiver"});
+      }
+      if (receipt?.status === "superseded") return sendJson(res, 409, {error: "live_superseded"});
+      if (!["applied", "failed"].includes(body.status)) return sendJson(res, 400, {error: "invalid_ack_status"});
       for (const item of liveQueue) {
         if (item.transferId === body.transferId && item.seq === body.seq) {
           item.status = body.status || "applied";
@@ -720,44 +787,56 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     }
 
-    // 13. Live Figma Plugin API Execution (POST /api/figma-exec, POST /api/figma-exec/result, GET /api/restyle-hud-script)
+    // Registered panels receive only their own request, once. Legacy health never broadcasts it.
+    if (req.method === "POST" && pathname === "/api/figma/poll") {
+      const session=figmaSessions.register(await readJsonBody(req));
+      return sendJson(res,200,{ok:true,pendingFigmaExec:figmaSessions.poll(session.sessionId)});
+    }
+
+    // 13. Live Figma Plugin API Execution
     if (req.method === "GET" && pathname === "/api/restyle-hud-script") {
       return sendJson(res, 200, { ok: true, code: HUD_RESTYLE_SCRIPT });
     }
 
-    if (req.method === "POST" && (pathname === "/api/figma-exec" || pathname === "/api/restyle-hud")) {
+    if (req.method === "POST" && ["/api/figma-exec", "/api/figma-export", "/api/restyle-hud"].includes(pathname)) {
       const body = await readJsonBody(req);
+      const isExport = pathname === "/api/figma-export";
       const code = pathname === "/api/restyle-hud" ? HUD_RESTYLE_SCRIPT : String(body.code || "");
-      if (!code.trim()) {
+      if (!isExport && !code.trim()) {
         return sendJson(res, 400, { ok: false, error: "Code parameter is required" });
       }
+      if (isExport && (typeof body.documentKey !== "string" || !body.options || typeof body.options.nodeId !== "string")) {
+        return sendJson(res, 400, {ok: false, error: "Export requires documentKey and options.nodeId"});
+      }
+      const target=figmaSessions.target(body.documentKey,body.sessionId);
+      if(figmaSessions.pending(target.sessionId))return sendJson(res,409,{ok:false,error:"figma_busy",detail:"Wait for this document request; other documents can proceed."});
       figmaExecSeq += 1;
       const reqId = `fexec_${figmaExecSeq}_${Date.now()}`;
 
-      if (currentFigmaExec && currentFigmaExec.resolve) {
-        clearTimeout(currentFigmaExec.timer);
-        currentFigmaExec.resolve({ ok: false, error: "Superseded by newer figma-exec request" });
-      }
-
       const execPromise = new Promise((resolve) => {
         const timer = setTimeout(() => {
-          // Keep currentFigmaExec queued so as soon as FigtoBlox plugin is opened in Figma it runs immediately
+          // Expired requests must never run later when someone opens the plugin.
+          const expired=figmaSessions.expire(target.sessionId,reqId);
           resolve({
             ok: false,
             timeout: true,
-            queued: true,
+            queued: false,
             reqId,
-            error: "Queued in Local Bridge — waiting for FigtoBlox plugin in Figma Desktop.",
+            executionMayHaveStarted: Boolean(expired?.dispatched),
+            error: "Figma request expired. Open Figma Desktop and run the FigtoBlox exporter plugin; inspect before retrying a write.",
           });
-        }, Number(body.timeoutMs) || 15000);
+        }, Math.max(100, Math.min(Number(body.timeoutMs) || 15000, 60000)));
 
-        currentFigmaExec = {
+        figmaSessions.enqueue(target,{
           reqId,
           code,
+          operation: isExport ? "export" : "execute",
+          options: isExport ? body.options : undefined,
+          documentKey: body.documentKey,
           createdAt: Date.now(),
           resolve,
           timer,
-        };
+        });
       });
 
       const execResult = await execPromise;
@@ -766,6 +845,8 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && pathname === "/api/figma-exec/result") {
       const body = await readJsonBody(req);
+      const request=figmaSessions.complete(body.reqId,body.sessionId);
+      clearTimeout(request.timer);
       if (body?.result?.previewBase64) {
         const previewPath = path.join(DATA_DIR, "hud-preview.png");
         fs.writeFileSync(previewPath, Buffer.from(body.result.previewBase64, "base64"));
@@ -778,18 +859,13 @@ const server = http.createServer(async (req, res) => {
         JSON.stringify(body, null, 2),
         "utf8"
       );
-      if (currentFigmaExec && (!body.reqId || currentFigmaExec.reqId === body.reqId)) {
-        clearTimeout(currentFigmaExec.timer);
-        const resolveFn = currentFigmaExec.resolve;
-        currentFigmaExec = null;
-        if (resolveFn) {
-          resolveFn({
+      if (request.resolve) {
+          request.resolve({
             ok: Boolean(body.ok),
             reqId: body.reqId,
             result: body.result,
             error: body.error,
           });
-        }
       }
       console.log(`[FigtoBlox Bridge] Figma code execution completed (${body.reqId}): ok=${body.ok}`);
       return sendJson(res, 200, { ok: true });
@@ -798,22 +874,12 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 404, { error: `Endpoint tidak ditemukan: ${req.method} ${pathname}` });
   } catch (err) {
     console.error("[FigtoBlox Bridge] Internal error:", err);
-    return sendJson(res, 500, { error: err.message || "Internal server error" });
+    return sendJson(res, err.status || 500, { error: err.message || "Internal server error" });
   }
 });
 
-// Pre-enqueue initial HUD restyle so as soon as FigtoBlox plugin polls /api/status it applies automatically
-figmaExecSeq += 1;
-currentFigmaExec = {
-  reqId: `fexec_autohud_${figmaExecSeq}`,
-  code: HUD_RESTYLE_SCRIPT,
-  createdAt: Date.now(),
-  resolve: null,
-  timer: null,
-};
-
 const PORT = Number(envConfig.PORT) || 8790;
-server.listen(PORT, () => {
+server.listen(PORT, "127.0.0.1", () => {
   console.log("============================================================");
   console.log(`🚀 FigtoBlox Local Bridge aktif di http://localhost:${PORT}`);
   console.log(

@@ -1,0 +1,2 @@
+const fonts=await figma.listAvailableFontsAsync();
+return {documentKey:figma.fileKey||figma.root.name,fonts:fonts.filter(f=>/Georgia|Noto Serif|Source Serif|Merriweather|Times New Roman|Libre Baskerville|Inter/.test(f.fontName.family)).map(f=>f.fontName).slice(0,90),existing:figma.currentPage.children.filter(n=>n.getPluginData('ftb_achievement_fixture')==='1').map(n=>({id:n.id,name:n.name})),selection:figma.currentPage.selection.map(n=>({id:n.id,name:n.name}))};
