@@ -407,6 +407,8 @@ async function convertNode(node,parent,ctx,zIndex){
 figma.showUI(__html__, { width: 420, height: 640, themeColors: true });
 let exportSizingMode = "scale";
 let exportLayoutPolicy = "fit";
+let exportBridgeEnabled = true;
+let bridgeSettingsWrite = Promise.resolve();
 const exporterSessionId='fs_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
 function documentContext(){
   let localId=figma.root?.getPluginData?.('figtoblox_document_id');
@@ -1327,6 +1329,8 @@ figma.ui.onmessage = async (msg) => {
   if (msg.type === "INIT" || msg.type === "REFRESH_PREVIEW") {
     figma.ui.postMessage({type:'DOCUMENT_CONTEXT',...documentContext()});
     if (msg.type === "INIT") {
+      exportBridgeEnabled = (await figma.clientStorage.getAsync('figtoblox_bridge_enabled:'+documentContext().documentKey)) !== false;
+      figma.ui.postMessage({type:'BRIDGE_SETTINGS',enabled:exportBridgeEnabled});
       const savedSizingMode = await figma.clientStorage.getAsync("figtoblox_sizing_mode");
       const savedPolicy = await figma.clientStorage.getAsync("figtoblox_layout_policy");
       if (["fit","design","constraints"].includes(savedPolicy)) exportLayoutPolicy=savedPolicy;
@@ -1334,6 +1338,12 @@ figma.ui.onmessage = async (msg) => {
       figma.ui.postMessage({type: "EXPORT_SETTINGS", sizingMode: exportSizingMode, layoutPolicy:exportLayoutPolicy});
     }
     await sendSelectionPreview(msg.mode || "hybrid");
+  } else if (msg.type === 'SET_BRIDGE_ENABLED') {
+    if(typeof msg.enabled!=='boolean')return;
+    exportBridgeEnabled=msg.enabled;
+    const key='figtoblox_bridge_enabled:'+documentContext().documentKey,value=exportBridgeEnabled;
+    bridgeSettingsWrite=bridgeSettingsWrite.catch(()=>{}).then(()=>figma.clientStorage.setAsync(key,value));
+    try{await bridgeSettingsWrite;}catch{figma.ui.postMessage({type:'BRIDGE_SETTING_ERROR',error:'Pengaturan Bridge belum tersimpan. Toggle tetap berlaku untuk panel ini.'});}
   } else if (msg.type === "SET_SIZING_MODE") {
     if (msg.sizingMode !== "scale" && msg.sizingMode !== "offset") return;
     exportSizingMode = msg.sizingMode;
@@ -1410,6 +1420,7 @@ figma.ui.onmessage = async (msg) => {
     }
   } else if (msg.type === "EXPORT_NODE_FOR_MCP") {
     try {
+      if(!exportBridgeEnabled)throw Error('Figma Bridge is OFF. Turn it ON in the plugin panel.');
       verifyDocument(msg.documentKey);
       if(msg.sessionId&&msg.sessionId!==exporterSessionId)throw Error('Figma session mismatch');
       if (msg.options?.action === "setMotion") await setNodeMotions(msg.options.nodeId, msg.options.motions);
@@ -1420,6 +1431,7 @@ figma.ui.onmessage = async (msg) => {
     }
   } else if (msg.type === "EXECUTE_FIGMA_CODE") {
     try {
+      if(!exportBridgeEnabled)throw Error('Figma Bridge is OFF. Turn it ON in the plugin panel.');
       verifyDocument(msg.documentKey);
       if(msg.sessionId&&msg.sessionId!==exporterSessionId)throw Error('Figma session mismatch');
       const wrapped = "(async function() {\n" + msg.code + "\n})()";

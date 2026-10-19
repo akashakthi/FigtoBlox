@@ -109,10 +109,11 @@ Copy-Item .env.example .env
 ## 4. Cara Pasang & Pakai
 
 ### A. Menjalankan Local Bridge Server (`localhost:8790`)
-Local Bridge menghubungkan Figma Desktop langsung ke Roblox Studio tanpa perlu internet/server pihak ketiga (menggunakan Node.js bawaan tanpa dependency eksternal):
+Local Bridge menghubungkan Figma Desktop langsung ke Roblox Studio. Install dependency sekali dengan `npm ci --prefix bridge-local`; internet diperlukan bila memakai auto-upload Open Cloud.
 
-- **Cara Cepat (Klik 2x):** Jalankan file [`start-bridge.bat`](./start-bridge.bat) di root folder ini.
-- **Atau via Terminal:**
+- **Kontrol koneksi langsung di plugin Figma:** toggle **Bridge ON/OFF** ada di header panel FigtoBlox. OFF menghentikan polling, MCP baru dan pengiriman dari file itu; preview lokal, Motion dan Copy JSON tetap tersedia. Pilihan disimpan per file pada perangkat ini. File Figma lain tetap bisa terhubung.
+- Server lokal tetap berjalan di background agar toggle ON dapat menyambung kembali. Plugin Figma tidak bisa menjalankan atau menghentikan proses Node di Windows. Pekerjaan yang sudah dimulai sebelum OFF bisa tetap selesai. Bridge terbaru langsung menyembunyikan panel OFF dari daftar dokumen MCP dan membatalkan antrean yang belum dikirim; bridge lama tetap mengikuti toggle lokal, tetapi daftar MCP baru diperbarui setelah session kedaluwarsa.
+- **Setup server lokal bila belum berjalan:**
   ```powershell
   node bridge-local/server.mjs
   ```

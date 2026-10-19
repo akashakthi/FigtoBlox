@@ -215,3 +215,14 @@ test('scroll artwork is exported outside clipped ancestors and temporary copies 
  copy.exportAsync=async()=>{throw Error('export failure')};await assert.rejects(vm.runInContext('exportArtworkPng(node,{format:"PNG"})',context),/export failure/);
  assert.equal(sourceExports,0);assert.equal(appended,2);assert.equal(removed,2);
 });
+
+test('connection endpoint pauses only its Figma session and permits reconnect',async()=>{
+ const session={sessionId:'fs_bridge_toggle_http',documentKey:'local:toggle-http',fileName:'Toggle HTTP'};
+ assert.equal((await post('/api/figma/connection',{...session,enabled:false,revision:1})).status,200);
+ assert.ok(!(await get('/api/mcp/status')).figmaDocuments.some(d=>d.sessionId===session.sessionId));
+ const rejected=await post('/api/figma-exec',{documentKey:session.documentKey,sessionId:session.sessionId,code:'return 1'});
+ assert.equal(rejected.status,409);assert.match((await rejected.json()).error,/bridge_disabled/);
+ await post('/api/figma/connection',{...session,enabled:true,revision:2});
+ assert.ok((await get('/api/mcp/status')).figmaDocuments.some(d=>d.sessionId===session.sessionId));
+ await post('/api/figma/connection',{...session,enabled:false,revision:3});
+});

@@ -34,6 +34,7 @@
       overflow: hidden;
     }
     .header {
+      gap: 8px;
       padding: 12px 14px;
       background: var(--surface);
       border-bottom: 1px solid var(--stroke);
@@ -49,6 +50,7 @@
       font-size: 13px;
     }
     .badge {
+      min-width: 0;
       font-size: 10px;
       padding: 3px 7px;
       border-radius: 99px;
@@ -59,6 +61,9 @@
       align-items: center;
       gap: 5px;
     }
+    #bridgeText { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bridge-switch { flex-shrink: 0; padding: 5px 8px; border-radius: 12px; border: 1px solid var(--stroke); background: var(--field); color: var(--dim); font-size: 10px; cursor: pointer; }
+    .bridge-switch[aria-checked="true"] { background: #254738; color: #b1e9c5; border-color: #497257; }
     .dot {
       width: 6px;
       height: 6px;
@@ -304,6 +309,7 @@
       <span class="dot" id="bridgeDot"></span>
       <span id="bridgeText">Checking localhost:8790…</span>
     </div>
+    <button id="bridgeToggle" class="bridge-switch" role="switch" aria-label="Koneksi Bridge" aria-checked="false" disabled title="ON/OFF koneksi bridge untuk file ini. Server lokal tetap berjalan di background.">Bridge OFF</button>
   </div>
 
   <div class="summary-bar">
@@ -466,6 +472,7 @@
     const BRIDGE_URL = "http://localhost:8790";
     let currentBlueprint = null;
     let bridgeOnline = false;
+    let bridgeEnabled=null, bridgeGeneration=0, bridgePollController=null, bridgeRegistration=Promise.resolve();
     let documentContext=null, bridgePolling=false;
     let lastExecutedReqId = null;
 
@@ -501,6 +508,29 @@
       statusLine.style.color = color;
       statusLine.textContent = text;
     }
+    function requireBridgeConnection(){
+      if(bridgeEnabled===true)return true;
+      setStatus('Bridge OFF. Klik Bridge ON untuk terhubung; Copy JSON tetap bisa dipakai.','var(--warn)');return false;
+    }
+    function syncBridgeControls(){
+      for(const id of ['btnSendLive','btnSaveConfig','btnPullStudio','btnRestyleHud','btnExportZip']){const button=document.getElementById(id);if(button)button.disabled=bridgeEnabled!==true;}
+    }
+    function setBridgeEnabled(enabled,persist=true){
+      bridgeEnabled=enabled;bridgeOnline=false;const revision=++bridgeGeneration;
+      bridgePollController?.abort();
+      const toggle=document.getElementById('bridgeToggle');toggle.disabled=false;toggle.setAttribute('aria-checked',String(enabled));toggle.textContent=enabled?'Bridge ON':'Bridge OFF';
+      bridgeDot.className='dot';bridgeText.textContent=enabled?'Menyambungkan…':'Koneksi dimatikan';syncBridgeControls();
+      if(persist)parent.postMessage({pluginMessage:{type:'SET_BRIDGE_ENABLED',enabled}},'*');
+      if(documentContext){
+        const registrationController=new AbortController(),registrationTimeout=setTimeout(()=>registrationController.abort(),2500);
+        bridgeRegistration=fetch(`${BRIDGE_URL}/api/figma/connection`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...documentContext,enabled,revision}),signal:registrationController.signal}).then(response=>{
+          // Older bridges still obey the local polling/dispatch toggle.
+          if(!response.ok&&response.status!==404)throw Error('Bridge connection update failed');
+        }).catch(()=>{}).finally(()=>clearTimeout(registrationTimeout));
+      }
+      if(enabled)checkBridgeStatus();else setStatus('Bridge OFF untuk file ini. Preview, Motion dan Copy JSON tetap tersedia.');
+    }
+    document.getElementById('bridgeToggle').addEventListener('click',()=>setBridgeEnabled(!bridgeEnabled));
 
     // Tab switching
     document.querySelectorAll(".tab").forEach((tab) => {
@@ -518,11 +548,15 @@
 
     // Check Local Bridge health periodically + run queued Figma scripts
     async function checkBridgeStatus() {
-      if(bridgePolling)return;bridgePolling=true;
+      if(bridgeEnabled!==true||!documentContext||bridgePolling)return;bridgePolling=true;
+      const generation=bridgeGeneration,controller=new AbortController();bridgePollController=controller;
+      const timeout=setTimeout(()=>controller.abort(),5000);
       try {
-        const res = await fetch(`${BRIDGE_URL}/api/status`);
+        await bridgeRegistration;if(generation!==bridgeGeneration||!bridgeEnabled)return;
+        const res = await fetch(`${BRIDGE_URL}/api/status`,{signal:controller.signal});
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
+        if(generation!==bridgeGeneration||!bridgeEnabled)return;
         bridgeOnline = true;
         bridgeDot.className = "dot ok";
         const studioText = data.activeStudioCount > 0 ? `Studio Live (${data.activeStudioCount})` : "Bridge Ready";
@@ -539,10 +573,11 @@
         // Registered polls never read the shared legacy queue.
         data.pendingFigmaExec=null;
         if(documentContext){
-          const poll=await fetch(`${BRIDGE_URL}/api/figma/poll`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(documentContext)});
+          const poll=await fetch(`${BRIDGE_URL}/api/figma/poll`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(documentContext),signal:controller.signal});
           if(!poll.ok)throw Error('Document registration failed');
           data.pendingFigmaExec=(await poll.json()).pendingFigmaExec;
         }
+        if(generation!==bridgeGeneration||!bridgeEnabled)return;
         if (data.pendingFigmaExec && data.pendingFigmaExec.reqId && data.pendingFigmaExec.reqId !== lastExecutedReqId) {
           lastExecutedReqId = data.pendingFigmaExec.reqId;
           setStatus("🎨 Menerapkan perubahan desain langsung di kanvas Figma…", "var(--lilac)");
@@ -562,10 +597,11 @@
           );
         }
       } catch {
+        if(generation!==bridgeGeneration||!bridgeEnabled)return;
         bridgeOnline = false;
         bridgeDot.className = "dot warn";
         bridgeText.textContent = "Bridge Offline (Mode JSON Manual)";
-      } finally {bridgePolling=false;}
+      } finally {clearTimeout(timeout);bridgePolling=false;if(bridgePollController===controller)bridgePollController=null;if(generation!==bridgeGeneration&&bridgeEnabled)checkBridgeStatus();}
     }
     checkBridgeStatus();
     setInterval(checkBridgeStatus, 1500);
@@ -666,6 +702,7 @@
 
     // Buttons
     document.getElementById("btnRestyleHud").addEventListener("click", async () => {
+      if(!requireBridgeConnection())return;
       try {
         setStatus("🎨 Mengambil script Casual Kit HUD & menerapkan ke Figma…", "var(--lilac)");
         const res = await fetch(`${BRIDGE_URL}/api/restyle-hud-script`);
@@ -688,6 +725,7 @@
     });
 
     document.getElementById("btnSendLive").addEventListener("click", () => {
+      if(!requireBridgeConnection())return;
       setStatus("Mengekspor layer & merender gambar PNG dari Figma…", "var(--lilac)");
       parent.postMessage(
         {
@@ -718,6 +756,7 @@
     });
 
     document.getElementById("btnSaveConfig").addEventListener("click", async () => {
+      if(!requireBridgeConnection())return;
       const creatorType = document.getElementById("cfgCreatorType").value;
       const creatorId = document.getElementById("cfgCreatorId").value.trim();
       const apiKey = document.getElementById("cfgApiKey").value.trim();
@@ -741,6 +780,7 @@
     });
 
     document.getElementById("btnPullStudio").addEventListener("click", async () => {
+      if(!requireBridgeConnection())return;
       try {
         setStatus("Mengambil data UI dari Local Bridge…");
         const res = await fetch(`${BRIDGE_URL}/api/studio-capture`);
@@ -780,6 +820,9 @@
       if(msg?.blueprint)msg.blueprint.importPolicy=document.getElementById('importPolicy')?.value||'merge';
       if (!msg) return;
 
+      if(msg.type==='BRIDGE_SETTINGS'){setBridgeEnabled(msg.enabled!==false,false);return;}
+      if(msg.type==='BRIDGE_SETTING_ERROR'){setStatus(msg.error,'var(--warn)');return;}
+
       if(msg.type==='DOCUMENT_CONTEXT'){documentContext={sessionId:msg.sessionId,documentKey:msg.documentKey,fileName:msg.fileName};checkBridgeStatus();return;}
       if(msg.type==='BRIDGE_TICK'){checkBridgeStatus();return;}
       if (msg.type === "EXPORT_SETTINGS") {
@@ -814,6 +857,7 @@
         copyTextToClipboard(jsonStr);
         setStatus("✓ Blueprint JSON disalin ke Clipboard! Paste di tab JSON pada plugin Roblox Studio.", "var(--ok)");
       } else if (msg.type === "BRIDGE_PAYLOAD_READY") {
+        if(!requireBridgeConnection())return;
         if (!msg.ok) {
           setStatus(msg.error, "var(--err)");
           return;

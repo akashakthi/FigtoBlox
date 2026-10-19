@@ -787,6 +787,11 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     }
 
+    if(req.method==='POST'&&pathname==='/api/figma/connection'){
+      const body=await readJsonBody(req);
+      const session=figmaSessions.setEnabled(body,body.enabled,body.revision);
+      return sendJson(res,200,{ok:true,enabled:session.enabled});
+    }
     // Registered panels receive only their own request, once. Legacy health never broadcasts it.
     if (req.method === "POST" && pathname === "/api/figma/poll") {
       const session=figmaSessions.register(await readJsonBody(req));
