@@ -1,5 +1,4 @@
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local GuiService = game:GetService("GuiService")
 local HttpService = game:GetService("HttpService")
 local Math = require(script.Parent.Math)
@@ -7,8 +6,10 @@ local Trove = require(script.Parent.Trove)
 local Runtime = {}
 
 local function ease(t, style, direction)
-	return TweenService:GetValue(t, Enum.EasingStyle[style], Enum.EasingDirection[direction])
+	return Math.Ease(t, style, direction)
 end
+local function visibilityMotion(m) return m.preset == "modal" or m.preset == "slide" or m.preset == "pop" end
+local function buttonMotion(m) return m.preset == "buttonScale" or m.preset == "buttonTilt" end
 local function visible(n, screen)
 	local p = n
 	while p and p ~= screen do
@@ -50,7 +51,7 @@ local function overlay(node, m, trove)
 	return {mask = mask, pieces = pieces}
 end
 
-function Runtime.Start(screen, owner)
+function Runtime.Start(screen, owner, clock)
 	local trove = Trove.new()
 	local ok, spec = pcall(function() return HttpService:JSONDecode(screen:GetAttribute("FTB_MotionSpec") or "{}") end)
 	if not ok or spec.version ~= 1 then return trove end
@@ -80,8 +81,8 @@ function Runtime.Start(screen, owner)
 			group = {node = node, basePosition = node.Position, baseRotation = node.Rotation, entries = {}, desiredVisible = node.Visible, hover = false, pressed = false}
 			groups[node] = group
 		end
-		local entry = {motion = m, elapsed = 0, hiding = false, active = true, currentScale = 1, fromScale = 1, buttonState = "rest"}
-		if m.preset == "buttonScale" or m.preset == "modal" then
+		local entry = {motion = m, elapsed = 0, hiding = false, active = true, currentScale = 1, fromScale = 1, currentTilt = 0, fromTilt = 0, buttonState = "rest", progress = 0, fromProgress = 0}
+		if m.preset == "buttonScale" or m.preset == "modal" or m.preset == "pop" or m.preset == "pulse" then
 			group.scale = group.scale or scaleHost(node, trove)
 			if not group.scale then note("Scale motion skipped on a manually owned UIScale: " .. node.Name); continue end
 		end
@@ -90,13 +91,13 @@ function Runtime.Start(screen, owner)
 			if parent:FindFirstChildOfClass("UIListLayout") or parent:FindFirstChildOfClass("UIGridLayout") then note("Position motion needs an inner content frame under a layout: " .. node.Name); continue end
 			group.writePosition = true
 		end
-		if m.preset == "spin" then group.writeRotation = true end
-		if m.preset == "modal" or m.preset == "slide" then
+		if m.preset == "spin" or m.preset == "buttonTilt" then group.writeRotation = true end
+		if visibilityMotion(m) then
 			group.visibility = true; entry.alphaNodes = {node}; captureAlpha(node)
 			local descendants = node:GetDescendants()
 			if #descendants > 512 then note("Fade target exceeds 512 descendants: " .. node.Name); continue end
 			for _, d in ipairs(descendants) do captureAlpha(d); entry.alphaNodes[#entry.alphaNodes + 1] = d end
-			if m.trigger == "hide" then entry.elapsed = m.delayMs + m.durationMs end
+			if m.trigger == "hide" then entry.elapsed = m.delayMs + m.durationMs; entry.progress = 1; entry.fromProgress = 1 end
 		elseif m.preset == "shine" or m.preset == "beam" then entry.overlay = overlay(node, m, trove)
 		elseif m.preset == "flow" then
 			entry.gradient = node:FindFirstChildOfClass("UIGradient")
@@ -119,15 +120,17 @@ function Runtime.Start(screen, owner)
 	local function startVisibility(group, show)
 		group.desiredVisible = show
 		group.hiding = not show
+		group.internalVisibility = true
 		if show or group.visibility then group.node.Visible = true end
+		group.internalVisibility = false
 		for _, e in ipairs(group.entries) do
-			if e.motion.preset == "modal" or e.motion.preset == "slide" then e.elapsed = 0; e.hiding = not show; e.active = true end
+			if visibilityMotion(e.motion) then e.fromProgress = e.progress; e.elapsed = 0; e.hiding = not show; e.active = true end
 		end
 	end
 	for node, group in pairs(groups) do
 		local function state()
 			local wanted = group.pressed and "press" or group.hover and "hover" or "rest"
-			for _, e in ipairs(group.entries) do if e.motion.preset == "buttonScale" and e.buttonState ~= wanted then e.fromScale = e.currentScale; e.elapsed = 0; e.buttonState = wanted end end
+			for _, e in ipairs(group.entries) do if buttonMotion(e.motion) and e.buttonState ~= wanted then e.fromScale = e.currentScale; e.fromTilt = e.currentTilt; e.elapsed = 0; e.buttonState = wanted end end
 		end
 		if node:IsA("GuiButton") then
 			trove:Add(node.MouseEnter:Connect(function() group.hover = true; state() end))
@@ -138,6 +141,7 @@ function Runtime.Start(screen, owner)
 			trove:Add(node.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.ButtonA then group.pressed = false; state() end end))
 		end
 		if group.visibility then trove:Add(node:GetPropertyChangedSignal("Visible"):Connect(function()
+			if group.internalVisibility then return end
 			if group.hiding and node.Visible then return end
 			if not node.Visible and not group.desiredVisible then return end
 			startVisibility(group, node.Visible)
@@ -150,7 +154,7 @@ function Runtime.Start(screen, owner)
 		if action == "Show" then startVisibility(group, true)
 		elseif action == "Hide" then if group.visibility then startVisibility(group, false) else group.node.Visible = false end
 		elseif action == "Hover" or action == "Press" or action == "Release" then
-			for _, e in ipairs(group.entries) do if e.motion.preset == "buttonScale" then e.fromScale = e.currentScale; e.elapsed = 0; e.buttonState = action == "Press" and "press" or action == "Hover" and "hover" or "rest" end end
+			for _, e in ipairs(group.entries) do if buttonMotion(e.motion) then e.fromScale = e.currentScale; e.fromTilt = e.currentTilt; e.elapsed = 0; e.buttonState = action == "Press" and "press" or action == "Hover" and "hover" or "rest" end end
 		end
 	end))
 	local frameCount = 0
@@ -164,18 +168,32 @@ function Runtime.Start(screen, owner)
 		for node, group in pairs(groups) do
 			if not node:IsDescendantOf(screen) then continue end
 			local active = visible(node, screen)
+			if active and group.wasActive == false and group.desiredVisible and not group.hiding then
+				for _, e in ipairs(group.entries) do
+					if visibilityMotion(e.motion) and e.motion.trigger == "show" then e.progress=0; e.fromProgress=0; e.elapsed=0; e.hiding=false end
+				end
+			end
+			group.wasActive=active
 			local x, y, rotation, scale, hideDone = 0, 0, 0, 1, true
 			for _, e in ipairs(group.entries) do
 				local m = e.motion
 				if active and not reduced then e.elapsed += dt * 1000 end
         local sampleTime = e.hiding and (m.delayMs + math.max(0, m.durationMs - math.max(0, e.elapsed - m.delayMs))) or e.elapsed
 				local sample = Math.Sample(m, sampleTime, ease)
-				if m.preset == "buttonScale" then
+				if visibilityMotion(m) then
+					local goal = e.hiding and 0 or 1
+					e.progress = e.fromProgress + (goal - e.fromProgress) * ease((e.elapsed - m.delayMs) / m.durationMs, m.easing.style, m.easing.direction)
+					sample = Math.Visibility(m, e.progress)
+				elseif m.preset == "buttonScale" then
 					local goal = e.buttonState == "press" and m.parameters.pressScale or e.buttonState == "hover" and m.parameters.scaleTo or 1
 					e.currentScale = e.fromScale + (goal - e.fromScale) * ease(math.clamp((e.elapsed - m.delayMs) / m.durationMs, 0, 1), m.easing.style, m.easing.direction)
 					sample.scale = e.currentScale
+				elseif m.preset == "buttonTilt" then
+					local goal = e.buttonState == "press" and m.parameters.pressDegrees or e.buttonState == "hover" and m.parameters.degrees or 0
+					e.currentTilt = e.fromTilt + (goal - e.fromTilt) * ease((e.elapsed - m.delayMs) / m.durationMs, m.easing.style, m.easing.direction)
+					sample.rotation = e.currentTilt
 				end
-				if reduced then sample = {scale = 1, x = 0, y = 0, rotation = 0, alpha = e.hiding and 0 or 1, phase = 0} end
+				if reduced then e.currentScale = 1; e.currentTilt = 0; e.progress = e.hiding and 0 or 1; sample = {scale = 1, x = 0, y = 0, rotation = 0, alpha = e.progress, phase = 0} end
 				local px, py = sample.x, sample.y
 				if m.parameters.unit == "parentFraction" then px *= node.Parent.AbsoluteSize.X; py *= node.Parent.AbsoluteSize.Y else px *= k; py *= k end
 				if m.preset ~= "drift" then x += px; y += py end
@@ -204,7 +222,7 @@ function Runtime.Start(screen, owner)
 				if group.writeRotation then node.Rotation = group.baseRotation + rotation end
 				applyScale(group.scale, scale)
 			end
-			if group.hiding and hideDone then group.hiding = false; node.Visible = false end
+			if group.hiding and hideDone then group.hiding = false; group.internalVisibility = true; node.Visible = false; group.internalVisibility = false end
 		end
 		for node, props in pairs(alphaBase) do
 			if node.Parent then for property, base in pairs(props) do node[property] = 1 - (1 - base) * (multipliers[node] or 1) end end
@@ -230,10 +248,10 @@ function Runtime.Start(screen, owner)
 		screen:SetAttribute("FTB_MotionConnections", 0)
 	end)
 	step(0)
-	trove:Add(RunService.RenderStepped:Connect(step))
+	trove:Add((clock or RunService.RenderStepped):Connect(step))
 	trove:Add(owner.Destroying:Connect(function() trove:Clean() end))
 	trove:Add(screen.AncestryChanged:Connect(function(_, parent) if not parent then trove:Clean() end end))
-	screen:SetAttribute("FTB_MotionRuntimeVersion", 1)
+	screen:SetAttribute("FTB_MotionRuntimeVersion", 2)
 	screen:SetAttribute("FTB_MotionConnections", 1)
 	return trove
 end

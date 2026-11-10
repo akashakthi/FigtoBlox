@@ -9,6 +9,8 @@ let exportSizingMode = "scale";
 let exportLayoutPolicy = "fit";
 let exportBridgeEnabled = true;
 let bridgeSettingsWrite = Promise.resolve();
+let exportSettingsWrite = Promise.resolve();
+let layoutSettingsTouched = false;
 const exporterSessionId='fs_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
 function documentContext(){
   let localId=figma.root?.getPluginData?.('figtoblox_document_id');
@@ -192,6 +194,9 @@ function parseLayerTags(rawName, overrideMode) {
     .replace(/_(open|toggle|bind):[A-Za-z0-9_.-]+/gi, "")
     .trim();
 
+  if(overrideMode==='textlabel'){tags.isImage=false;tags.gray=false;}
+  if(overrideMode==='imagebutton'){tags.isImage=true;tags.isButton=true;}
+  if(overrideMode==='imagelabel')tags.isImage=true;
   return {
     displayName: stripped || cleanName,
     tags,
@@ -442,6 +447,8 @@ async function convertBaseNode(node, parent, ctx, zIndexCounter) {
 
   const attributes = {
     FigmaNodeId: node.id,
+    FTB_SourceOverride: overrideMode,
+    FTB_SourceType: node.type,
     ...tags.effects,
   };
   const motionData = node.getPluginData("figtoblox_motion");
@@ -490,6 +497,7 @@ async function convertBaseNode(node, parent, ctx, zIndexCounter) {
 
     const placeholderKey = `__FIGTOBLOX_IMG_${node.id.replace(/[^a-zA-Z0-9]/g, "_")}__`;
     properties.Image = placeholderKey;
+    attributes.FTB_ExportDecision='artwork';
     const renderBounds=ftbRenderBounds(node);
 
     if (ctx.exportImages) {
@@ -736,7 +744,7 @@ async function buildBlueprintFromSelection(options = {}) {
     sizingMode,
     layoutPolicy,
     rev: 1,
-    exporter: "figtoblox-1.1.0-polish",
+    exporter: "figtoblox-1.2.0-reliability-motion",
     documentKey: documentContext().documentKey,
     canvas: {
       w: Math.max(1, Math.round(target.width || 100)),
@@ -891,14 +899,20 @@ async function buildFigmaFromStudioCapture(capture) {
 }
 
 // Refresh preview whenever Figma selection changes
-async function sendSelectionPreview(mode = "hybrid") {
-  const res = await buildBlueprintFromSelection({
+let exportMode = 'hybrid', selectionPreviewRevision = 0;
+async function sendSelectionPreview(mode = exportMode) {
+  exportMode = mode;
+  const previewRevision = ++selectionPreviewRevision;
+  let res;
+  try { res = await buildBlueprintFromSelection({
     mode,
     sizingMode: exportSizingMode,
     exportImages: false,
-  });
+  }); } catch(error) { res = {ok:false,error:error.message || String(error)}; }
+  if(previewRevision !== selectionPreviewRevision)return;
   figma.ui.postMessage({
     type: "SELECTION_PREVIEW",
+    previewRevision,
     ...res,
   });
 }
@@ -907,7 +921,9 @@ async function setNodeMotions(nodeId, motions) {
   const node = await figma.getNodeByIdAsync(nodeId);
   if (!node || !("width" in node)) throw new Error("Motion target tidak ditemukan.");
   const normalized = FigtoBloxMotion.validateList(motions, node.id);
-  if (normalized.some(m => m.preset === "buttonScale") && !parseLayerTags(node.name, node.getPluginData("figtoblox_override")).tags.isButton) {
+  const override=node.getPluginData('figtoblox_override')||'auto';
+  const inferred=override==='auto'&&((node.reactions||[]).some(r=>r.trigger?.type==='ON_CLICK')||/(?:^|[ _-])(button|btn|claim|close|submit|confirm|cancel)(?:$|[ _-])/i.test(node.name));
+  if (normalized.some(m => ['buttonScale','buttonTilt'].includes(m.preset)) && !parseLayerTags(node.name, override).tags.isButton&&!inferred) {
     throw new Error("Button motion memerlukan layer _button atau override Button.");
   }
   if (normalized.some(m => m.preset === "flow") && !getVisibleFills(node).some(f => f.type === "GRADIENT_LINEAR")) throw new Error("Gradient flow memerlukan linear gradient pada layer.");
@@ -929,29 +945,40 @@ figma.ui.onmessage = async (msg) => {
   if (msg.type === "INIT" || msg.type === "REFRESH_PREVIEW") {
     figma.ui.postMessage({type:'DOCUMENT_CONTEXT',...documentContext()});
     if (msg.type === "INIT") {
-      exportBridgeEnabled = (await figma.clientStorage.getAsync('figtoblox_bridge_enabled:'+documentContext().documentKey)) !== false;
-      figma.ui.postMessage({type:'BRIDGE_SETTINGS',enabled:exportBridgeEnabled});
-      const savedSizingMode = await figma.clientStorage.getAsync("figtoblox_sizing_mode");
-      const savedPolicy = await figma.clientStorage.getAsync("figtoblox_layout_policy");
-      if (["fit","design","constraints"].includes(savedPolicy)) exportLayoutPolicy=savedPolicy;
-      if (savedSizingMode === "scale" || savedSizingMode === "offset") exportSizingMode = savedSizingMode;
+      try {
+        exportBridgeEnabled = (await figma.clientStorage.getAsync('figtoblox_bridge_enabled:'+documentContext().documentKey)) !== false;
+        figma.ui.postMessage({type:'BRIDGE_SETTINGS',enabled:exportBridgeEnabled});
+      } catch {
+        exportBridgeEnabled=false;
+        figma.ui.postMessage({type:'BRIDGE_SETTINGS',enabled:false,error:'Pengaturan tidak bisa dibaca. Bridge dimatikan; klik ON untuk mencoba lagi.'});
+      }
+      try {
+        const savedSizingMode = await figma.clientStorage.getAsync("figtoblox_sizing_mode");
+        const savedPolicy = await figma.clientStorage.getAsync("figtoblox_layout_policy");
+        if (!layoutSettingsTouched&&["fit","design","constraints"].includes(savedPolicy)) exportLayoutPolicy=savedPolicy;
+        if (!layoutSettingsTouched&&(savedSizingMode === "scale" || savedSizingMode === "offset")) exportSizingMode = savedSizingMode;
+      } catch { figma.ui.postMessage({type:'EXPORT_SETTING_ERROR',error:'Pengaturan layout tidak bisa dibaca; memakai Scale / Fit untuk panel ini.'}); }
       figma.ui.postMessage({type: "EXPORT_SETTINGS", sizingMode: exportSizingMode, layoutPolicy:exportLayoutPolicy});
     }
-    await sendSelectionPreview(msg.mode || "hybrid");
+    await sendSelectionPreview(msg.type==='INIT'?exportMode:msg.mode || exportMode);
   } else if (msg.type === 'SET_BRIDGE_ENABLED') {
     if(typeof msg.enabled!=='boolean')return;
     exportBridgeEnabled=msg.enabled;
     const key='figtoblox_bridge_enabled:'+documentContext().documentKey,value=exportBridgeEnabled;
     bridgeSettingsWrite=bridgeSettingsWrite.catch(()=>{}).then(()=>figma.clientStorage.setAsync(key,value));
-    try{await bridgeSettingsWrite;}catch{figma.ui.postMessage({type:'BRIDGE_SETTING_ERROR',error:'Pengaturan Bridge belum tersimpan. Toggle tetap berlaku untuk panel ini.'});}
+    try{await bridgeSettingsWrite;figma.ui.postMessage({type:'BRIDGE_SETTING_SAVED',requestId:msg.requestId,enabled:value});}catch{figma.ui.postMessage({type:'BRIDGE_SETTING_ERROR',requestId:msg.requestId,error:'Pengaturan Bridge belum tersimpan. Toggle tetap berlaku untuk panel ini; coba lagi sebelum menutup plugin.'});}
   } else if (msg.type === "SET_SIZING_MODE") {
     if (msg.sizingMode !== "scale" && msg.sizingMode !== "offset") return;
+    layoutSettingsTouched=true;
     exportSizingMode = msg.sizingMode;
     if (["fit","design","constraints"].includes(msg.layoutPolicy)) exportLayoutPolicy=msg.layoutPolicy;
-    await figma.clientStorage.setAsync("figtoblox_sizing_mode", exportSizingMode);
-    await figma.clientStorage.setAsync("figtoblox_layout_policy", exportLayoutPolicy);
-    await sendSelectionPreview(msg.mode || "hybrid");
-  } else if (msg.type === "MOTION_PREVIEW" || msg.type === "SET_NODE_MOTIONS" || msg.type === "IMPORT_RESOURCE") {
+    const mode=exportSizingMode,policy=exportLayoutPolicy;
+    const preview=sendSelectionPreview(msg.mode || exportMode);
+    exportSettingsWrite=exportSettingsWrite.catch(()=>{}).then(async()=>{await figma.clientStorage.setAsync('figtoblox_sizing_mode',mode);await figma.clientStorage.setAsync('figtoblox_layout_policy',policy);});
+    await preview;
+    try{await exportSettingsWrite;}catch{figma.ui.postMessage({type:'EXPORT_SETTING_ERROR',error:'Pengaturan layout belum tersimpan; pilihan panel tetap berlaku.'});}
+  } else if (msg.type === "MOTION_PREVIEW" || msg.type === "SET_NODE_MOTIONS" || msg.type === "SET_MOTION_RECIPE" || msg.type === "IMPORT_RESOURCE") {
+    const motionSelectionRevision=selectionPreviewRevision;
     try {
       const root = await figma.getNodeByIdAsync(msg.rootId);
       if (!root || !figma.currentPage.selection.includes(root)) throw new Error("Selection berubah. Pilih frame tujuan lalu refresh preview.");
@@ -959,7 +986,20 @@ figma.ui.onmessage = async (msg) => {
       let parent = target;
       while (parent && parent !== root) parent = parent.parent;
       if (!parent) throw new Error("Target bukan bagian dari frame preview.");
+      if(!figma.currentPage.selection.includes(root))throw Error('Selection berubah; operasi motion dibatalkan.');
       if (msg.type === "SET_NODE_MOTIONS") await setNodeMotions(target.id, msg.motions);
+      if (msg.type === 'SET_MOTION_RECIPE') {
+        const before=await buildBlueprintFromSelection({nodeId:root.id,mode:msg.mode||exportMode,exportImages:false});
+        if(!before.ok)throw Error(before.error);
+        let targetSpec;
+        const find=n=>{if(n.attributes?.FigmaNodeId===target.id)targetSpec=n;for(const child of n.children||[])find(child);};find(before.blueprint.root);
+        if(!targetSpec)throw Error('Target tidak tersedia sebagai layer terpisah; periksa mode artwork.');
+        const next=FigtoBloxMotion.recipe(msg.recipe,targetSpec,before.blueprint.motions||[]);
+        const changed=new Set([...next,...before.blueprint.motions].map(m=>m.targetNodeId)),rollback=[];
+        try {
+          for(const id of changed){const n=await figma.getNodeByIdAsync(id);if(!n)throw Error('Layer recipe tidak ditemukan: '+id);rollback.push([n,n.getPluginData('figtoblox_motion')]);await setNodeMotions(id,next.filter(m=>m.targetNodeId===id));}
+        } catch(error){for(const [n,value]of rollback)n.setPluginData('figtoblox_motion',value);throw error;}
+      }
       if (msg.type === "IMPORT_RESOURCE") {
         if (!("appendChild" in target)) throw new Error("Pilih Frame/Group untuk menambahkan artwork.");
         if (typeof msg.base64 !== "string" || msg.base64.length > 14000000) throw new Error("PNG/JPG maksimal 10 MB.");
@@ -970,9 +1010,10 @@ figma.ui.onmessage = async (msg) => {
         rect.x = 0; rect.y = 0; rect.fills = [{type: "IMAGE", imageHash: image.hash, scaleMode: "FIT"}];
         rect.setPluginData("figtoblox_resource", JSON.stringify({sourceUrl: String(msg.sourceUrl || "").slice(0, 2048), creator: String(msg.creator || "").slice(0, 200), usageNote: String(msg.usageNote || "").slice(0, 1000), fileName: String(msg.name || "").slice(0, 200)}));
       }
-      const result = await buildBlueprintFromSelection({nodeId: root.id, sizingMode: msg.sizingMode || exportSizingMode, layoutPolicy:msg.layoutPolicy||exportLayoutPolicy, exportImages: true, exportScale: 1});
+      const result = await buildBlueprintFromSelection({nodeId: root.id, mode:msg.mode||exportMode, sizingMode: msg.sizingMode || exportSizingMode, layoutPolicy:msg.layoutPolicy||exportLayoutPolicy, exportImages: true, exportScale: 1});
+      if(motionSelectionRevision!==selectionPreviewRevision||!figma.currentPage.selection.includes(root))return;
       figma.ui.postMessage({type: "MOTION_SCENE", ...result});
-      await sendSelectionPreview(msg.mode || "hybrid");
+      await sendSelectionPreview(msg.mode || exportMode);
     } catch (err) { figma.ui.postMessage({type: "MOTION_ERROR", error: err.message || String(err)}); }
   } else if (msg.type === "OPEN_RESOURCE_LIBRARY") {
     figma.openExternal("https://ui-resources.com/");
@@ -986,6 +1027,7 @@ figma.ui.onmessage = async (msg) => {
     });
     figma.ui.postMessage({
       type: msg.type === "EXPORT_HANDOFF" ? "HANDOFF_PAYLOAD_READY" : msg.type === "EXPORT_FOR_BRIDGE" ? "BRIDGE_PAYLOAD_READY" : "JSON_PAYLOAD_READY",
+      bridgeGeneration:msg.bridgeGeneration,
       ...res,
     });
   } else if (msg.type === "SCROLL_FIX") {
@@ -993,13 +1035,13 @@ figma.ui.onmessage = async (msg) => {
     if(node&&node.parent){
       if(msg.reset)node.setPluginData('figtoblox_scroll_fix','');
       else node.setPluginData('figtoblox_scroll_fix',JSON.stringify({sourceW:node.width,sourceH:node.height,w:Math.max(1,Math.min(node.width,node.parent.width-node.x)),h:Math.max(1,Math.min(node.height,node.parent.height-node.y))}));
-      await sendSelectionPreview(msg.mode||'hybrid');
+      await sendSelectionPreview(msg.mode||exportMode);
     }
   } else if (msg.type === "SET_LAYER_OVERRIDE") {
     const node = await figma.getNodeByIdAsync(msg.nodeId);
     if (node) {
       node.setPluginData("figtoblox_override", msg.override || "auto");
-      await sendSelectionPreview(msg.mode || "hybrid");
+      await sendSelectionPreview(msg.mode || exportMode);
     }
   } else if (msg.type === "SELECT_NODE") {
     const node = await figma.getNodeByIdAsync(msg.nodeId);
@@ -1048,7 +1090,7 @@ figma.ui.onmessage = async (msg) => {
         ok: true,
         result: safeResult,
       });
-      await sendSelectionPreview(msg.mode || "hybrid");
+      await sendSelectionPreview(msg.mode || exportMode);
     } catch (err) {
       figma.ui.postMessage({
         type: "EXECUTE_FIGMA_CODE_RESULT",

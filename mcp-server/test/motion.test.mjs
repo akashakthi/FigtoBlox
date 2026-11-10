@@ -13,15 +13,15 @@ function exporter() {
   const ctx=vm.createContext({figma,__html__:''});vm.runInContext(source,ctx);
   return {ctx,node,data,build:options=>{ctx.options=options;return vm.runInContext('buildBlueprintFromSelection(options)',ctx);}};
 }
-test('all nine presets normalize, roundtrip and return finite bounded samples',()=>{
-  assert.equal(Object.keys(Motion.presets).length,9);
+test('all twelve presets normalize, roundtrip and return finite bounded samples',()=>{
+  assert.equal(Object.keys(Motion.presets).length,12);
   for(const preset of Object.keys(Motion.presets)) {
     const m=Motion.normalize({preset},'node');assert.deepEqual(Motion.normalize(JSON.parse(JSON.stringify(m))),m);
     for(const time of [0,25,100,500,4000,100000]) for(const value of Object.values(Motion.evaluate(m,time))) if(typeof value==='number')assert.ok(Number.isFinite(value));
   }
 });
 test('easing endpoints, reversed cycles and delays follow the timing contract',()=>{
-  for(const s of ['Linear','Quad','Sine'])for(const d of ['In','Out','InOut']){assert.ok(Math.abs(Motion.ease(0,s,d))<1e-12);assert.ok(Math.abs(Motion.ease(1,s,d)-1)<1e-12);}
+  for(const s of ['Linear','Quad','Sine','Cubic','Back','Spring'])for(const d of ['In','Out','InOut']){assert.ok(Math.abs(Motion.ease(0,s,d))<1e-12);assert.ok(Math.abs(Motion.ease(1,s,d)-1)<1e-12);}
   const m=Motion.normalize({preset:'spin',durationMs:100,delayMs:20,repeatCount:0,reverses:true},'n');
   assert.equal(Motion.evaluate(m,10).rotation,0);assert.equal(Motion.evaluate(m,120).rotation,360);assert.equal(Motion.evaluate(m,220).rotation,0);assert.equal(Motion.timing(m,220).done,true);
 });
@@ -47,9 +47,28 @@ test('exporter carries resize policy and Figma constraints, padding and supporte
 });
 test('MCP exposes presets and rejects malformed prepared motion before receiver access',async()=>{
   const bridge={readyReceiver(){throw Error('should not reach receiver');}};
-  const presets=JSON.parse((await callTool(bridge,'figtoblox_motion_presets',{})).content[0].text);assert.equal(Object.keys(presets.presets).length,9);
+  const presets=JSON.parse((await callTool(bridge,'figtoblox_motion_presets',{})).content[0].text);assert.equal(Object.keys(presets.presets).length,12);
   const blueprint={format:'figtoblox-blueprint',canvas:{w:300,h:180},root:{className:'Frame',name:'Fixture',properties:{},attributes:{FigmaNodeId:'n'}},motionVersion:1,motions:[Motion.normalize({preset:'spin'},'missing')]};
   await assert.rejects(callTool(bridge,'figtoblox_send_blueprint',{blueprint,receiverId:'x'}),/Unknown motion target/);
   blueprint.motions=[Motion.normalize({preset:'spin'},'n')];blueprint.motions[0].parameters.degrees=99999;
   await assert.rejects(callTool(bridge,'figtoblox_send_blueprint',{blueprint,receiverId:'x'}),/degrees/);
+});
+test('spring recipes compose distinct scale channels, stagger children and retain unrelated effects',()=>{
+  const id='n',target={className:'TextButton',attributes:{FigmaNodeId:id},children:[{attributes:{FigmaNodeId:'a'}},{attributes:{FigmaNodeId:'b'}}]};
+  const idle=Motion.normalize({preset:'pulse'},id),button=Motion.recipe('responsiveButton',target,[idle]);assert.equal(button.length,3);assert.equal(Motion.validateList(button,id).length,3);
+  const cascade=Motion.recipe('cascade',target,button);assert.equal(cascade.find(m=>m.targetNodeId==='b').delayMs,65);assert.equal(cascade.filter(m=>m.targetNodeId===id).length,3);
+  const pop=Motion.normalize({preset:'pop'},id);assert.ok(Motion.evaluate(pop,100).scale>1);assert.ok(Motion.evaluate(pop,100).alpha<=1);assert.throws(()=>Motion.validateList([pop,{preset:'slide'}],id),/Conflicting/);
+  assert.throws(()=>Motion.recipe('responsiveButton',{className:'Frame',attributes:{FigmaNodeId:id}}),/Button/);
+  assert.throws(()=>Motion.recipe('cascade',{attributes:{FigmaNodeId:id},children:Array.from({length:33},(_,i)=>({attributes:{FigmaNodeId:String(i)}}))}),/32/);
+});
+test('panel cascade recipe saves actual node metadata and rolls back a partial save failure',async()=>{
+  const e=exporter(),messages=[],stores=[new Map(),new Map()];
+  const children=stores.map((data,i)=>({...e.node,id:'child:'+i,name:'Card '+i,parent:e.node,children:[],getPluginData:key=>data.get(key)||'',setPluginData:(key,value)=>data.set(key,value)}));
+  e.node.children=children;e.ctx.figma.getNodeByIdAsync=async id=>[e.node,...children].find(n=>n.id===id);e.ctx.figma.ui.postMessage=msg=>messages.push(msg);
+  const request={type:'SET_MOTION_RECIPE',rootId:e.node.id,nodeId:e.node.id,recipe:'cascade',mode:'editable'};
+  await e.ctx.figma.ui.onmessage(request);assert.equal(messages.find(m=>m.type==='MOTION_SCENE').ok,true);
+  assert.equal(JSON.parse(stores[0].get('figtoblox_motion'))[0].preset,'pop');assert.equal(JSON.parse(stores[1].get('figtoblox_motion'))[0].delayMs,65);
+  const before=stores.map(s=>s.get('figtoblox_motion'));let failOnce=true;
+  children[1].setPluginData=(key,value)=>{if(failOnce){failOnce=false;throw Error('Fixture save failure');}stores[1].set(key,value);};
+  await e.ctx.figma.ui.onmessage(request);assert.equal(messages.at(-1).type,'MOTION_ERROR');assert.deepEqual(stores.map(s=>s.get('figtoblox_motion')),before);
 });

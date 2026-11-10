@@ -35,6 +35,7 @@
     }
     .header {
       gap: 8px;
+      flex-wrap: wrap;
       padding: 12px 14px;
       background: var(--surface);
       border-bottom: 1px solid var(--stroke);
@@ -82,6 +83,8 @@
     .sizing-toggle input:focus-visible + span { outline:2px solid var(--lilac); outline-offset:-2px; }
     .motion-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
     .motion-grid label, .motion-field { display:flex; flex-direction:column; gap:4px; color:var(--dim); font-size:10px; }
+    .motion-grid select, .motion-grid input:not([type="checkbox"]), .motion-field select, .motion-field input:not([type="range"]), #layoutPolicy, #importPolicy { min-width:0;max-width:100%;padding:6px;background:var(--field);color:var(--text);border:1px solid var(--stroke);border-radius:5px; }
+    .motion-field { margin:8px 0; }
     .motion-controls { display:flex; gap:5px; flex-wrap:wrap; margin:8px 0; }
     .motion-controls button { padding:5px 8px; font-size:10px; }
     #motionViewport { position:relative; overflow:hidden; min-height:150px; background:#10141d; border:1px solid var(--stroke); border-radius:6px; }
@@ -307,10 +310,12 @@
     </div>
     <div class="badge" id="bridgeBadge" title="Status koneksi ke http://localhost:8790">
       <span class="dot" id="bridgeDot"></span>
-      <span id="bridgeText">Checking localhost:8790…</span>
+      <span id="bridgeText" role="status" aria-live="polite">Memuat pengaturan…</span>
     </div>
     <button id="bridgeToggle" class="bridge-switch" role="switch" aria-label="Koneksi Bridge" aria-checked="false" disabled title="ON/OFF koneksi bridge untuk file ini. Server lokal tetap berjalan di background.">Bridge OFF</button>
+    <button id="bridgeReconnect" class="bridge-switch" title="Coba sambungkan dan simpan pengaturan lagi" disabled>Reconnect</button>
   </div>
+  <div id="bridgeSettingStatus" role="status" style="padding:4px 12px;color:var(--dim);font-size:10px;"></div>
 
   <div class="summary-bar">
     <div class="sel-row">
@@ -346,10 +351,17 @@
     <div class="tab active" data-tab="tree">Structure Tree</div>
     <div class="tab" data-tab="diag">Diagnostics & Tags</div>
     <div class="tab" data-tab="motion">Motion</div>
+    <div class="tab" data-tab="review">Review</div>
     <div class="tab" data-tab="settings">Open Cloud & Studio</div>
   </div>
 
   <div class="content">
+    <div class="pane" id="pane-review">
+      <div class="card"><div class="card-title">Export review</div><div id="reviewSummary">Pilih frame untuk review.</div><div id="reviewDecisions"></div></div>
+      <div class="card"><div class="card-title">Responsive preflight</div><p style="font-size:10px;color:var(--dim);">Estimasi geometri untuk desktop, landscape dan portrait. Tetap tes teks panjang, angka berubah, daftar bertambah dan input di Play.</p><div id="responsiveList"></div></div>
+      <div class="card"><div class="card-title">Changes since last send</div><button id="refreshReview">Review changes</button><div id="changeSummary">Hubungkan Bridge untuk membandingkan ekspor terakhir.</div><div id="changeList"></div><p style="font-size:10px;color:var(--dim);">Perbandingan sumber ekspor. Edit manual di Studio dan perubahan piksel artwork tidak diperiksa. Update dapat menimpa properti managed.</p></div>
+      <div class="card"><div class="card-title">Compare real captures</div><p style="font-size:10px;color:var(--dim);">Pilih PNG Figma dan PNG Roblox dengan viewport/crop yang sama. Tidak ada resize otomatis atau upload.</p><label class="motion-field">Figma PNG<input id="compareFigma" type="file" accept="image/png" /></label><label class="motion-field">Roblox PNG<input id="compareRoblox" type="file" accept="image/png" /></label><label class="motion-field">Channel tolerance (0–255)<input id="compareThreshold" type="number" min="0" max="255" value="16" /></label><button id="compareCaptures">Compare captures</button><div id="compareResult" role="status"></div><canvas id="compareHeatmap" style="max-width:100%;height:auto;"></canvas></div>
+    </div>
     <div class="pane" id="pane-motion">
       <div class="card">
         <div class="card-title">Motion preview</div>
@@ -371,13 +383,16 @@
           <label>Trigger<select id="motionTrigger"><option value="hover">Hover</option><option value="press">Press</option><option value="show">Show</option><option value="hide">Hide</option><option value="idle">Idle</option></select></label>
           <label>Duration (ms)<input id="motionDuration" type="number" min="20" max="60000" value="150" /></label>
           <label>Delay (ms)<input id="motionDelay" type="number" min="0" max="60000" value="0" /></label>
-          <label>Easing<select id="motionEase"><option>Linear</option><option selected>Quad</option><option>Sine</option></select></label>
+          <label>Easing<select id="motionEase"><option>Linear</option><option selected>Quad</option><option>Sine</option><option>Cubic</option><option>Back</option><option>Spring</option></select></label>
           <label>Direction<select id="motionDirection"><option>In</option><option selected>Out</option><option>InOut</option></select></label>
           <label>Repeat (-1 = loop)<input id="motionRepeat" type="number" min="-1" max="100" value="0" /></label>
           <label>Reverse<input id="motionReverse" type="checkbox" /></label>
         </div>
         <div id="motionParameters" class="motion-grid" style="margin-top:8px;"></div>
         <div class="motion-controls"><button id="motionApply" style="background:var(--accent);">Apply preset</button><button id="motionRemove">Remove preset</button><button id="motionClear">Clear target motions</button></div>
+        <label class="motion-field">Recipe<select id="motionRecipe"><option value="responsiveButton">Responsive button · spring + tilt</option><option value="panelPop">Panel · spring pop</option><option value="cascade">Children · staggered reveal</option></select></label>
+        <div class="motion-controls"><button id="motionRecipePreview">Preview recipe</button><button id="motionRecipeApply">Apply recipe</button></div>
+        <p style="font-size:10px;color:var(--dim);">Preview tidak menyimpan. Apply mengganti motion sejenis pada target; cascade memakai child langsung (maks. 32).</p>
       </div>
       <div class="card">
         <div class="card-title">Resource artwork</div>
@@ -468,11 +483,14 @@
   </div>
 
   <!-- FTB_MOTION_CORE -->
+  <!-- FTB_REVIEW_CORE -->
+  <!-- FTB_IMAGE_DIFF -->
   <script>
     const BRIDGE_URL = "http://localhost:8790";
     let currentBlueprint = null;
     let bridgeOnline = false;
-    let bridgeEnabled=null, bridgeGeneration=0, bridgePollController=null, bridgeRegistration=Promise.resolve();
+    let bridgeEnabled=null, bridgeGeneration=0, bridgePollController=null, bridgeConnectionController=null, bridgeRegistration=Promise.resolve({ok:true});
+    let bridgeSettingRequest=0;
     let documentContext=null, bridgePolling=false;
     let lastExecutedReqId = null;
 
@@ -509,28 +527,33 @@
       statusLine.textContent = text;
     }
     function requireBridgeConnection(){
-      if(bridgeEnabled===true)return true;
-      setStatus('Bridge OFF. Klik Bridge ON untuk terhubung; Copy JSON tetap bisa dipakai.','var(--warn)');return false;
+      if(bridgeEnabled===true&&bridgeOnline)return true;
+      setStatus(bridgeEnabled===true?'Bridge belum terhubung. Klik Reconnect; Copy JSON tetap bisa dipakai.':'Bridge OFF. Klik Bridge ON untuk terhubung; Copy JSON tetap bisa dipakai.','var(--warn)');return false;
     }
     function syncBridgeControls(){
-      for(const id of ['btnSendLive','btnSaveConfig','btnPullStudio','btnRestyleHud','btnExportZip']){const button=document.getElementById(id);if(button)button.disabled=bridgeEnabled!==true;}
+      for(const id of ['btnSendLive','btnSaveConfig','btnPullStudio','btnRestyleHud','btnExportZip']){const button=document.getElementById(id);if(button)button.disabled=bridgeEnabled!==true||!bridgeOnline;}
+      document.getElementById('bridgeReconnect').disabled=bridgeEnabled!==true;
     }
     function setBridgeEnabled(enabled,persist=true){
       bridgeEnabled=enabled;bridgeOnline=false;const revision=++bridgeGeneration;
       bridgePollController?.abort();
+      bridgeConnectionController?.abort();
       const toggle=document.getElementById('bridgeToggle');toggle.disabled=false;toggle.setAttribute('aria-checked',String(enabled));toggle.textContent=enabled?'Bridge ON':'Bridge OFF';
       bridgeDot.className='dot';bridgeText.textContent=enabled?'Menyambungkan…':'Koneksi dimatikan';syncBridgeControls();
-      if(persist)parent.postMessage({pluginMessage:{type:'SET_BRIDGE_ENABLED',enabled}},'*');
+      if(persist){document.getElementById('bridgeSettingStatus').textContent='Menyimpan pengaturan…';parent.postMessage({pluginMessage:{type:'SET_BRIDGE_ENABLED',enabled,requestId:++bridgeSettingRequest}},'*');}
       if(documentContext){
         const registrationController=new AbortController(),registrationTimeout=setTimeout(()=>registrationController.abort(),2500);
+        bridgeConnectionController=registrationController;
         bridgeRegistration=fetch(`${BRIDGE_URL}/api/figma/connection`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...documentContext,enabled,revision}),signal:registrationController.signal}).then(response=>{
           // Older bridges still obey the local polling/dispatch toggle.
-          if(!response.ok&&response.status!==404)throw Error('Bridge connection update failed');
-        }).catch(()=>{}).finally(()=>clearTimeout(registrationTimeout));
+          if(!response.ok&&response.status!==404)throw Error('Registrasi file gagal (HTTP '+response.status+')');
+          return {ok:true};
+        }).catch(error=>({ok:false,error:error.name==='AbortError'?'Registrasi file timeout':error.message})).finally(()=>clearTimeout(registrationTimeout));
       }
       if(enabled)checkBridgeStatus();else setStatus('Bridge OFF untuk file ini. Preview, Motion dan Copy JSON tetap tersedia.');
     }
     document.getElementById('bridgeToggle').addEventListener('click',()=>setBridgeEnabled(!bridgeEnabled));
+    document.getElementById('bridgeReconnect').addEventListener('click',()=>setBridgeEnabled(true));
 
     // Tab switching
     document.querySelectorAll(".tab").forEach((tab) => {
@@ -552,16 +575,14 @@
       const generation=bridgeGeneration,controller=new AbortController();bridgePollController=controller;
       const timeout=setTimeout(()=>controller.abort(),5000);
       try {
-        await bridgeRegistration;if(generation!==bridgeGeneration||!bridgeEnabled)return;
+        const registration=await bridgeRegistration;if(generation!==bridgeGeneration||!bridgeEnabled)return;
+        if(!registration.ok)throw Error(registration.error);
         const res = await fetch(`${BRIDGE_URL}/api/status`,{signal:controller.signal});
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
-        bridgeOnline = true;
-        bridgeDot.className = "dot ok";
         const studioText = data.activeStudioCount > 0 ? `Studio Live (${data.activeStudioCount})` : "Bridge Ready";
         const cloudText = data.openCloudConfigured ? "☁️ Auto-IMG" : "📁 Local-IMG";
-        bridgeText.textContent = `${studioText} · ${cloudText}`;
 
         if (data.creatorId && !document.getElementById("cfgCreatorId").value) {
           document.getElementById("cfgCreatorId").value = data.creatorId;
@@ -575,9 +596,11 @@
         if(documentContext){
           const poll=await fetch(`${BRIDGE_URL}/api/figma/poll`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(documentContext),signal:controller.signal});
           if(!poll.ok)throw Error('Document registration failed');
-          data.pendingFigmaExec=(await poll.json()).pendingFigmaExec;
+          const result=await poll.json();if(result.ok===false)throw Error(result.error||'Registrasi file ditolak');
+          data.pendingFigmaExec=result.pendingFigmaExec;
         }
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
+        bridgeOnline=true;bridgeDot.className='dot ok';bridgeText.textContent=`${studioText} · ${cloudText}`;bridgeText.title=bridgeText.textContent;syncBridgeControls();
         if (data.pendingFigmaExec && data.pendingFigmaExec.reqId && data.pendingFigmaExec.reqId !== lastExecutedReqId) {
           lastExecutedReqId = data.pendingFigmaExec.reqId;
           setStatus("🎨 Menerapkan perubahan desain langsung di kanvas Figma…", "var(--lilac)");
@@ -596,11 +619,13 @@
             "*"
           );
         }
-      } catch {
+      } catch(error) {
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
         bridgeOnline = false;
         bridgeDot.className = "dot warn";
-        bridgeText.textContent = "Bridge Offline (Mode JSON Manual)";
+        bridgeText.textContent = 'Bridge Offline · '+(error.name==='AbortError'?'Koneksi timeout':error.message);
+        bridgeText.title=bridgeText.textContent;
+        syncBridgeControls();
       } finally {clearTimeout(timeout);bridgePolling=false;if(bridgePollController===controller)bridgePollController=null;if(generation!==bridgeGeneration&&bridgeEnabled)checkBridgeStatus();}
     }
     checkBridgeStatus();
@@ -640,7 +665,7 @@
         left.appendChild(nameSpan);
         row.appendChild(left);
 
-        if (nodeId) {
+        if (nodeId&&!node.attributes?.FigmaNodeId?.includes('::')) {
           const sel = document.createElement("select");
           sel.className = "override-sel";
           [
@@ -649,6 +674,7 @@
             ["image", "Bake PNG"],
             ["scroll", "Scroll"],
             ["textbox", "TextBox"],
+            ["textlabel", "Editable text"],
             ["frame", "Frame"],
             ["canvas", "CanvasGroup"],
             ["viewport", "ViewportFrame"],
@@ -659,6 +685,8 @@
             opt.textContent = label;
             sel.appendChild(opt);
           });
+          sel.value=node.attributes?.FTB_SourceOverride||'auto';
+          sel.title=node.attributes?.FTB_ExportDecision==='artwork'?'PNG artwork: tampilan terjaga; isi gambar tidak bisa diedit sebagai kontrol.':'Native: bisa diedit; font dan efek bisa berbeda dari Figma.';
           sel.addEventListener("change", () => {
             parent.postMessage(
               {
@@ -731,6 +759,7 @@
         {
           pluginMessage: {
             type: "EXPORT_FOR_BRIDGE",
+            bridgeGeneration,
             layoutPolicy:document.getElementById('layoutPolicy').value,
             sizingMode: sizingMode(),
             mode: modeSelect.value,
@@ -820,10 +849,15 @@
       if(msg?.blueprint)msg.blueprint.importPolicy=document.getElementById('importPolicy')?.value||'merge';
       if (!msg) return;
 
-      if(msg.type==='BRIDGE_SETTINGS'){setBridgeEnabled(msg.enabled!==false,false);return;}
-      if(msg.type==='BRIDGE_SETTING_ERROR'){setStatus(msg.error,'var(--warn)');return;}
+      if(msg.type==='BRIDGE_SETTINGS'){setBridgeEnabled(msg.enabled!==false,false);if(msg.error)document.getElementById('bridgeSettingStatus').textContent=msg.error;return;}
+      if(msg.type==='BRIDGE_SETTING_SAVED'||msg.type==='BRIDGE_SETTING_ERROR'){
+        if(msg.requestId!==undefined&&msg.requestId!==bridgeSettingRequest)return;
+        document.getElementById('bridgeSettingStatus').textContent=msg.type==='BRIDGE_SETTING_SAVED'?'Pengaturan tersimpan untuk file ini.':msg.error;
+        if(msg.type==='BRIDGE_SETTING_ERROR')setStatus(msg.error,'var(--warn)');return;
+      }
 
-      if(msg.type==='DOCUMENT_CONTEXT'){documentContext={sessionId:msg.sessionId,documentKey:msg.documentKey,fileName:msg.fileName};checkBridgeStatus();return;}
+      if(msg.type==='DOCUMENT_CONTEXT'){const changed=documentContext?.sessionId!==msg.sessionId;documentContext={sessionId:msg.sessionId,documentKey:msg.documentKey,fileName:msg.fileName};if(changed&&bridgeEnabled!==null)setBridgeEnabled(bridgeEnabled,false);else checkBridgeStatus();return;}
+      if(msg.type==='EXPORT_SETTING_ERROR'){setStatus(msg.error,'var(--warn)');return;}
       if(msg.type==='BRIDGE_TICK'){checkBridgeStatus();return;}
       if (msg.type === "EXPORT_SETTINGS") {
         sizingInputs.forEach(input => { input.checked = input.value === msg.sizingMode; });
@@ -831,6 +865,7 @@
         showSizingHint();
       } else if (msg.type === "SELECTION_PREVIEW") {
         if (!msg.ok) {
+          currentBlueprint=null;renderDiagnostics([]);
           selTitle.textContent = "Belum ada Frame dipilih";
           statSize.textContent = "-";
           statNodes.textContent = "0";
@@ -857,11 +892,13 @@
         copyTextToClipboard(jsonStr);
         setStatus("✓ Blueprint JSON disalin ke Clipboard! Paste di tab JSON pada plugin Roblox Studio.", "var(--ok)");
       } else if (msg.type === "BRIDGE_PAYLOAD_READY") {
+        if(msg.bridgeGeneration!==undefined&&msg.bridgeGeneration!==bridgeGeneration)return;
         if(!requireBridgeConnection())return;
         if (!msg.ok) {
           setStatus(msg.error, "var(--err)");
           return;
         }
+        const exportGeneration=bridgeGeneration;
         try {
           const imgCount = Object.keys(msg.images || {}).length;
           setStatus(
@@ -881,13 +918,15 @@
             }),
           });
           const data = await res.json();
+          if(exportGeneration!==bridgeGeneration||!bridgeEnabled)return;
           if (!res.ok || !data.ok) {
             setStatus("Gagal kirim ke Local Bridge: " + (data.error || res.status), "var(--err)");
             return;
           }
           codeBox.style.display = "flex";
           exportCodeText.textContent = data.code;
-          liveRevText.textContent = `Rev #${data.rev} · Siap di Studio!`;
+          liveRevText.textContent = `Rev #${data.rev} · Menunggu Studio`;
+          window.FigtoBloxReviewUI?.trackTransfer(data);
           renderDiagnostics(data.blueprint?.warnings || []);
           setStatus(
             `✓ Terkirim! Kode: ${data.code} (Rev ${data.rev}). Jika Live Sync aktif di Studio, UI otomatis ter-update.`,

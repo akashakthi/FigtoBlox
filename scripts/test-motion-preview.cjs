@@ -31,6 +31,17 @@ const {chromium}=createRequire(path.join(deps,'_resolver.cjs'))('playwright');
   await page.evaluate(payload=>window.FigtoBloxPreview.setScene(payload),{...make('spin'),blueprint:{...make('spin').blueprint,layoutPolicy:'design'}});assert.equal(await page.locator('[data-node-id="n"]').evaluate(n=>n.clientWidth),640);
   const fluid=make('spin');fluid.blueprint.layoutPolicy='constraints';fluid.blueprint.root.children=[{className:'Frame',name:'Pinned',attributes:{FigmaNodeId:'pin'},properties:{Size:{w:100,h:30},Position:{x:520,y:20},Constraints:{x:'MAX',y:'MIN'}}}];
   await page.evaluate(payload=>window.FigtoBloxPreview.setScene(payload),fluid);assert.equal(await page.locator('[data-node-id="pin"]').evaluate(n=>Number.parseFloat(n.style.left)),840);
+  await page.locator('#motionReduced').uncheck();
+  await page.evaluate(payload=>window.FigtoBloxPreview.setScene(payload),make('pop'));
+  await page.locator('#motionScrub').fill('100');await page.locator('#motionScrub').dispatchEvent('input');
+  const popTransform=await page.locator('[data-node-id="n"]').evaluate(n=>n.style.transform);assert.ok(Number(popTransform.match(/scale\(([^)]+)/)[1])>1);
+  assert.ok(Number(await page.locator('[data-node-id="n"]').evaluate(n=>n.style.opacity))<=1);
+  await page.evaluate(payload=>window.FigtoBloxPreview.setScene(payload),make('buttonScale'));
+  await page.locator('#motionRecipePreview').click();assert.equal(await page.evaluate(()=>window.FigtoBloxPreview.getState().motionCount),2);
+  await page.locator('#motionEvent').selectOption('hover');await page.locator('#motionPlay').click();await page.waitForTimeout(300);await page.locator('#motionPause').click();
+  const buttonTransform=await page.locator('[data-node-id="n"]').evaluate(n=>n.style.transform);assert.match(buttonTransform,/rotate\(-3deg\)/);assert.match(buttonTransform,/scale\(1\.04\)/);
+  await page.locator('#motionReduced').check();assert.match(await page.locator('[data-node-id="n"]').evaluate(n=>n.style.transform),/rotate\(0deg\) scale\(1\)/);
+  await page.evaluate(()=>window.FigtoBloxPreview.setScene({ok:false,error:'Selection cleared'}));assert.equal(await page.locator('[data-node-id="n"]').count(),0);
   assert.deepEqual(errors,[]);console.log('PASS actual panel: modal scrub/reset, hover, pause, reduced motion, Scale/Offset, Design 1:1, fluid pinned constraints; no page errors.');
  } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

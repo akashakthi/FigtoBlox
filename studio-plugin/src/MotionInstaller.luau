@@ -3,11 +3,12 @@ local Installer = {}
 local legacyEffects = {"FigmaSmooth", "FigmaSpin", "FigmaFloat", "FigmaShiny", "FigmaGlint", "FigmaFlow", "FigmaDrift", "FigmaBeam", "FigmaPulse", "FigmaPop", "FigmaGleam"}
 local parameterKeys = {
 	buttonScale = {scaleTo=true, pressScale=true}, modal = {scaleFrom=true}, slide = {x=true,y=true,unit=true},
+	buttonTilt = {degrees=true,pressDegrees=true}, pop = {scaleFrom=true}, pulse = {amplitude=true},
 	float = {x=true,y=true,unit=true}, spin = {degrees=true}, shine = {opacity=true,width=true},
 	drift = {x=true,y=true,unit=true}, flow = {degrees=true}, beam = {opacity=true,width=true,count=true},
 }
-local ranges = {scaleTo={0.5,2},pressScale={0.5,1.5},scaleFrom={0.05,2},x={-4096,4096},y={-4096,4096},degrees={-3600,3600},opacity={0,1},width={0.01,1},count={1,8}}
-local channels = {buttonScale="scale",modal="visibility",slide="visibility",float="position",spin="rotation",shine="overlay",drift="position",flow="gradient",beam="overlay"}
+local ranges = {scaleTo={0.5,2},pressScale={0.5,1.5},scaleFrom={0.05,2},x={-4096,4096},y={-4096,4096},degrees={-3600,3600},pressDegrees={-30,30},amplitude={0,.15},opacity={0,1},width={0.01,1},count={1,8}}
+local channels = {buttonScale="interactionScale",buttonTilt="rotation",pulse="idleScale",pop="visibility",modal="visibility",slide="visibility",float="position",spin="rotation",shine="overlay",drift="position",flow="gradient",beam="overlay"}
 local function numberIn(value, low, high) return type(value)=="number" and value==value and value>=low and value<=high end
 
 function Installer.Validate(bp)
@@ -20,7 +21,7 @@ function Installer.Validate(bp)
 		for _, child in ipairs(n.children or {}) do walk(child) end
 	end
 	walk(bp.root)
-	local presets = {buttonScale = true, modal = true, slide = true, float = true, spin = true, shine = true, drift = true, flow = true, beam = true}
+	local presets = {buttonScale = true, buttonTilt = true, pop = true, pulse = true, modal = true, slide = true, float = true, spin = true, shine = true, drift = true, flow = true, beam = true}
 	local seen, counts = {}, {}
 	for _, m in ipairs(bp.motions) do
 		if type(m) ~= "table" or type(m.targetNodeId) ~= "string" then return false, "Invalid motion entry" end
@@ -30,9 +31,9 @@ function Installer.Validate(bp)
 		if not numberIn(m.delayMs,0,60000) then return false, "Invalid motion delay" end
 		if not numberIn(m.repeatCount,-1,100) or m.repeatCount%1 ~= 0 then return false, "Invalid motion repeat" end
 		if type(m.parameters) ~= "table" or type(m.easing) ~= "table" then return false, "Invalid motion configuration" end
-		if not ({Linear = true, Quad = true, Sine = true})[m.easing.style] or not ({In = true, Out = true, InOut = true})[m.easing.direction] then return false, "Invalid motion easing" end
-		local state = m.preset == "buttonScale" or m.preset == "modal" or m.preset == "slide"
-		if m.preset == "buttonScale" then
+		if not ({Linear = true, Quad = true, Sine = true, Cubic = true, Back = true, Spring = true})[m.easing.style] or not ({In = true, Out = true, InOut = true})[m.easing.direction] then return false, "Invalid motion easing" end
+		local state = m.preset == "buttonScale" or m.preset == "buttonTilt" or m.preset == "pop" or m.preset == "modal" or m.preset == "slide"
+		if m.preset == "buttonScale" or m.preset == "buttonTilt" then
 			if m.trigger ~= "hover" and m.trigger ~= "press" then return false,"Invalid button trigger" end
 			local class = ids[m.targetNodeId].className
 			if class ~= "TextButton" and class ~= "ImageButton" then return false,"Button motion target must be a button" end
@@ -46,6 +47,7 @@ function Installer.Validate(bp)
 			elseif not numberIn(value,ranges[key][1],ranges[key][2]) then return false,"Invalid motion parameter "..key end
 		end
 		if m.parameters.count and m.parameters.count%1 ~= 0 then return false,"Beam count must be integer" end
+		if m.preset == "buttonTilt" and not numberIn(m.parameters.degrees,-30,30) then return false,"Button tilt exceeds 30 degrees" end
 		if m.parameters.unit == "parentFraction" and (math.abs(m.parameters.x)>4 or math.abs(m.parameters.y)>4) then return false,"Parent fractions exceed budget" end
 		local key = m.targetNodeId..":"..channels[m.preset]
 		if seen[key] then return false,"Conflicting motion channel" end

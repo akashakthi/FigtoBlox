@@ -98,6 +98,14 @@ test("target routing hides exports from other Studios and only matching ACK appl
   assert.equal(unpack(await callTool(bridge, "figtoblox_transfer_status", sentArgs(sent))).status, "applied");
 });
 const sentArgs = sent => ({transferId: sent.transferId, seq: sent.seq});
+test('export review is read-only and compares the exact document/root with its last sent revision',async()=>{
+  const before=fixture();before.documentKey='review-fixture';before.root.attributes.FigmaNodeId='review-root';
+  const initial=await (await post('/api/export/preview',{blueprint:before})).json();assert.equal(initial.previous,null);
+  await post('/api/export',{blueprint:before,code:'REVIEW',live:false,uploadImages:false});
+  const next=structuredClone(before);next.root.name='Renamed';const review=await (await post('/api/export/preview',{blueprint:next})).json();assert.equal(review.ok,true);assert.equal(review.previous.code,'REVIEW');assert.ok(review.diff.changed[0].fields.includes('name'));
+  assert.equal((await get('/import/REVIEW')).root.name,before.root.name);
+  next.documentKey='different-file';assert.equal((await (await post('/api/export/preview',{blueprint:next})).json()).previous,null);
+});
 
 test("repeat sends retain source identity and supersede only the previous pending revision", async () => {
   await presence("studio-a");

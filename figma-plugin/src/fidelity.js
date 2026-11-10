@@ -63,6 +63,7 @@ async function ftbContentShadow(node,spec,ctx){
     try{
       frame=figma.createFrame();frame.resize(b.w,b.h);frame.fills=[];frame.clipsContent=true;frame.x=100000;frame.y=100000;
       copy=node.clone();frame.appendChild(copy);copy.rotation=0;copy.x=-b.x;copy.y=-b.y;copy.visible=true;
+      if(spec.className==='CanvasGroup')copy.opacity=1;
       const settings={format:'PNG',constraint:{type:'SCALE',value:ctx.exportScale||2},useAbsoluteBounds:true};
       const composite=await frame.exportAsync(settings);
       copy.effects=copy.effects.filter(e=>e.type!=='DROP_SHADOW');
@@ -127,14 +128,16 @@ function ftbSizing(node,plan,spec,ctx){
 function ftbCarrier(spec, layers) {
   if(!layers.length)return spec;
   const properties={...spec.properties,BackgroundTransparency:1,ClipsDescendants:false};
-  delete properties.Image;delete properties.Text;delete properties.GroupTransparency;
+  const grouped=spec.className==='CanvasGroup';
+  delete properties.Image;delete properties.Text;if(!grouped)delete properties.GroupTransparency;
   // A FillParent child cannot drive an AutomaticSize parent: keep the measured
   // visual holder and let its content retain its native intrinsic-size contract.
   delete properties.AutomaticSize;
   const flex=(spec.modifiers||[]).filter(m=>m.className==='UIFlexItem');
   spec.modifiers=(spec.modifiers||[]).filter(m=>m.className!=='UIFlexItem');
   spec.properties={...spec.properties,Position:{x:0,y:0},AnchorPoint:[0,0],Rotation:0,FTB_FillParent:true,ZIndex:layers.length+1};
-  return {name:spec.name+' Visual',className:'Frame',properties,attributes:{FigmaNodeId:spec.attributes.FigmaNodeId+'::visual',FTB_VisualCarrier:true},modifiers:flex,children:[...layers,spec]};
+  if(grouped)spec.properties.GroupTransparency=0;
+  return {name:spec.name+' Visual',className:grouped?'CanvasGroup':'Frame',properties,attributes:{FigmaNodeId:spec.attributes.FigmaNodeId+'::visual',FTB_VisualCarrier:true},modifiers:flex,children:[...layers,spec]};
 }
 async function ftbRaster(node,ctx,suffix,configure){
   const key='__FIGTOBLOX_IMG_'+(node.id+'_'+suffix).replace(/[^a-zA-Z0-9]/g,'_')+'__';
@@ -160,14 +163,14 @@ async function ftbPaintLayers(node,spec,ctx){
     const layer=make('Artwork',0);layer.className='ImageLabel';
     layer.properties.Image=await ftbRaster(node,ctx,'appearance',copy=>{
       for(const c of [...(copy.children||[])])c.remove();
-      copy.effects=[];copy.strokes=[];copy.rotation=0;
+      copy.effects=[];copy.strokes=[];copy.rotation=0;if(spec.className==='CanvasGroup')copy.opacity=1;
     });layer.properties.ScaleType='Stretch';layers.push(layer);
     ftbWarn(ctx,node,'APPEARANCE_LAYER','The layer appearance uses an image; child controls remain editable. Blend colors depend on the original backdrop and may need an explicit grouped image.');
   }else{
     // Figma paints and Roblox siblings are both applied back-to-front.
     for(const [i,fill]of fills.entries()){
       const layer=make('Fill '+(i+1),i);
-      layer.properties.BackgroundTransparency=1-(fill.opacity??1)*(node.opacity??1);
+      layer.properties.BackgroundTransparency=1-(fill.opacity??1)*(spec.className==='CanvasGroup'?1:node.opacity??1);
       if(fill.type==='SOLID')layer.properties.BackgroundColor3=rgb255(fill.color);
       else{layer.properties.BackgroundColor3=[255,255,255];layer.modifiers=[...layer.modifiers,extractGradientModifier({...fill,opacity:1})].filter(Boolean);}
       layers.push(layer);
@@ -204,6 +207,12 @@ async function convertNode(node,parent,ctx,zIndex){
   let spec=await convertBaseNode(node,parent,ctx,zIndex);
   if(!spec)return null;
   const raster=Boolean(spec.properties.Image||spec.attributes?.FTB_RasterHolder);
+  spec.attributes.FTB_ExportDecision=raster?'artwork':'native';
+  if(raster&&(node.children||[]).length){
+    const controls=[];
+    const collect=n=>{if(n!==node&&n.visible!==false){const t=parseLayerTags(n.name,n.getPluginData('figtoblox_override')||'auto').tags;const inferred=/(?:^|[ _-])(button|btn|claim|close|submit|confirm|cancel)(?:$|[ _-])/i.test(n.name);if(t.isButton||t.isTextBox||t.isScroll||t.action||t.bind||inferred||(n.reactions||[]).length)controls.push(n.name);}for(const c of n.children||[])if(c.visible!==false)collect(c);};collect(node);
+    if(controls.length)ftbWarn(ctx,node,'FLATTENED_CONTROLS',controls.length+' interactive layer(s) become artwork: '+controls.slice(0,5).join(', ')+'. Keep them outside this baked group.',{severity:'error'});
+  }
   const tags=parsed.tags,plan=FTBExportPolicy.layout(node,tags);
   if(!spec.properties.Image){
     ftbSizing(node,plan,spec,ctx);

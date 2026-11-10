@@ -1,5 +1,8 @@
 const FTB_MOTION_PRESETS = {
   "buttonScale": {"label":"Button hover / press","trigger":"hover","durationMs":150,"parameters":{"scaleTo":1.06,"pressScale":0.94}},
+  "buttonTilt": {"label":"Button hover tilt","trigger":"hover","durationMs":180,"easing":{"style":"Spring","direction":"Out"},"parameters":{"degrees":-3,"pressDegrees":0}},
+  "pop": {"label":"Spring pop + fade","trigger":"show","durationMs":360,"easing":{"style":"Spring","direction":"Out"},"parameters":{"scaleFrom":0.82}},
+  "pulse": {"label":"Gentle breathing scale","trigger":"idle","durationMs":2400,"repeatCount":-1,"parameters":{"amplitude":0.025}},
   "modal": {"label":"Modal pop + fade","trigger":"show","durationMs":280,"parameters":{"scaleFrom":0.88}},
   "slide": {"label":"Slide + fade","trigger":"show","durationMs":300,"parameters":{"x":0,"y":40,"unit":"designPx"}},
   "float": {"label":"Float","trigger":"idle","durationMs":2200,"repeatCount":-1,"parameters":{"x":0,"y":8,"unit":"designPx"}},
@@ -27,26 +30,27 @@ var FigtoBloxMotion = (() => {
       preset: input.preset, trigger: input.trigger || preset.trigger,
       durationMs: input.durationMs ?? preset.durationMs, delayMs: input.delayMs ?? 0,
       repeatCount: input.repeatCount ?? preset.repeatCount ?? 0, reverses: input.reverses ?? false,
-      easing: {style: input.easing?.style || (preset.trigger === "idle" ? "Linear" : "Quad"), direction: input.easing?.direction || "Out"},
+      easing: {style: input.easing?.style || preset.easing?.style || (preset.trigger === "idle" ? "Linear" : "Quad"), direction: input.easing?.direction || preset.easing?.direction || "Out"},
       parameters: {...preset.parameters, ...input.parameters},
     };
     if (!out.targetNodeId) throw new Error("Motion targetNodeId is required");
     if (!["hover", "press", "show", "hide", "idle"].includes(out.trigger)) throw new Error("Unsupported motion trigger");
-    if (input.preset === "buttonScale" && !["hover", "press"].includes(out.trigger)) throw new Error("Button motion needs hover or press trigger");
-    if (["float", "spin", "shine", "drift", "flow", "beam"].includes(out.preset) && out.trigger !== "idle") throw new Error("Loop preset needs idle trigger");
-    if (["modal", "slide"].includes(out.preset) && !["show", "hide"].includes(out.trigger)) throw new Error("Visibility motion needs show or hide trigger");
-    if (["modal", "slide", "buttonScale"].includes(out.preset) && (out.repeatCount !== 0 || out.reverses)) throw new Error("State transitions cannot repeat or reverse");
+    if (["buttonScale","buttonTilt"].includes(input.preset) && !["hover", "press"].includes(out.trigger)) throw new Error("Button motion needs hover or press trigger");
+    if (["float", "spin", "shine", "drift", "flow", "beam","pulse"].includes(out.preset) && out.trigger !== "idle") throw new Error("Loop preset needs idle trigger");
+    if (["modal", "slide","pop"].includes(out.preset) && !["show", "hide"].includes(out.trigger)) throw new Error("Visibility motion needs show or hide trigger");
+    if (["modal", "slide", "pop","buttonScale","buttonTilt"].includes(out.preset) && (out.repeatCount !== 0 || out.reverses)) throw new Error("State transitions cannot repeat or reverse");
     finite(out.durationMs, "durationMs", 20, 60000); finite(out.delayMs, "delayMs", 0, 60000);
     finite(out.repeatCount, "repeatCount", -1, 100); if (!Number.isInteger(out.repeatCount)) throw new Error("repeatCount must be an integer");
     if (typeof out.reverses !== "boolean") throw new Error("reverses must be boolean");
-    if (!["Linear", "Quad", "Sine"].includes(out.easing.style) || !["In", "Out", "InOut"].includes(out.easing.direction)) throw new Error("Unsupported easing");
-    const ranges = {scaleTo:[0.5,2],pressScale:[0.5,1.5],scaleFrom:[0.05,2],x:[-4096,4096],y:[-4096,4096],degrees:[-3600,3600],opacity:[0,1],width:[0.01,1],count:[1,8]};
+    if (!["Linear", "Quad", "Sine","Cubic","Back","Spring"].includes(out.easing.style) || !["In", "Out", "InOut"].includes(out.easing.direction)) throw new Error("Unsupported easing");
+    const ranges = {scaleTo:[0.5,2],pressScale:[0.5,1.5],scaleFrom:[0.05,2],x:[-4096,4096],y:[-4096,4096],degrees:[-3600,3600],pressDegrees:[-30,30],amplitude:[0,0.15],opacity:[0,1],width:[0.01,1],count:[1,8]};
     for (const [key, value] of Object.entries(out.parameters)) {
       if (!(key in preset.parameters)) throw new Error("Parameter does not belong to preset: " + key);
       if (key === "unit") { if (!["designPx", "parentFraction"].includes(value)) throw new Error("Unknown translation unit"); }
       else { if (!ranges[key]) throw new Error("Unknown motion parameter: " + key); finite(value, key, ...ranges[key]); }
     }
     if (out.parameters.count !== undefined && !Number.isInteger(out.parameters.count)) throw new Error("Beam count must be an integer");
+    if(out.preset==='buttonTilt')finite(out.parameters.degrees,'buttonTilt degrees',-30,30);
     if (out.parameters.unit === "parentFraction" && (Math.abs(out.parameters.x || 0) > 4 || Math.abs(out.parameters.y || 0) > 4)) throw new Error("Parent fraction must be -4..4");
     return out;
   }
@@ -54,7 +58,7 @@ var FigtoBloxMotion = (() => {
     if (!Array.isArray(list) || list.length > 8) throw new Error("Each node supports at most 8 motions");
     const result = list.map(m => normalize(m, nodeId));
     const seen = new Set();
-    const channels = {buttonScale:"scale",modal:"visibility",slide:"visibility",float:"position",spin:"rotation",shine:"overlay",drift:"position",flow:"gradient",beam:"overlay"};
+    const channels = {buttonScale:"interactionScale",buttonTilt:"rotation",pulse:"idleScale",pop:"visibility",modal:"visibility",slide:"visibility",float:"position",spin:"rotation",shine:"overlay",drift:"position",flow:"gradient",beam:"overlay"};
     for (const m of result) {
       const key = channels[m.preset];
       if (seen.has(key)) throw new Error("Conflicting motion channel: " + key);
@@ -64,7 +68,8 @@ var FigtoBloxMotion = (() => {
   }
   function ease(t, style = "Quad", direction = "Out") {
     t = clamp(t, 0, 1);
-    const f = x => style === "Linear" ? x : style === "Sine" ? 1 - Math.cos(x * Math.PI / 2) : x * x;
+    const springOut = x => (1-Math.exp(-7*x)*Math.cos(11*x))/(1-Math.exp(-7)*Math.cos(11));
+    const f = x => style === "Linear" ? x : style === "Sine" ? 1 - Math.cos(x * Math.PI / 2) : style === "Cubic" ? x*x*x : style === "Back" ? x*x*((1.70158+1)*x-1.70158) : style === "Spring" ? 1-springOut(1-x) : x * x;
     return direction === "In" ? f(t) : direction === "Out" ? 1 - f(1 - t) : t < 0.5 ? f(t * 2) / 2 : 1 - f((1 - t) * 2) / 2;
   }
   function timing(m, elapsedMs) {
@@ -78,14 +83,40 @@ var FigtoBloxMotion = (() => {
     const time = timing(m, elapsedMs), t = time.value, p = m.parameters;
     const out = {scale:1, x:0, y:0, rotation:0, alpha:1, phase:time.phase, done:time.done};
     if (m.preset === "buttonScale") out.scale = state === "rest" ? 1 : state === "press" ? p.pressScale : p.scaleTo;
-    else if (m.preset === "modal") { out.scale = p.scaleFrom + (1-p.scaleFrom)*t; out.alpha = t; }
-    else if (m.preset === "slide") { out.x=(p.x||0)*(1-t); out.y=(p.y||0)*(1-t); out.alpha=t; }
+    else if (isVisibility(m)) Object.assign(out,visibility(m,t),{phase:time.phase});
+    else if (m.preset === "buttonTilt") out.rotation = state === "rest" ? 0 : state === "press" ? p.pressDegrees : p.degrees;
+    else if (m.preset === "pulse") out.scale=1+p.amplitude*(1-Math.cos(time.phase*Math.PI*2))/2;
     else if (m.preset === "float") { out.x=(p.x||0)*Math.sin(time.phase*Math.PI*2); out.y=(p.y||0)*Math.sin(time.phase*Math.PI*2); }
     else if (m.preset === "spin" || m.preset === "flow") out.rotation=p.degrees*time.phase;
     else if (m.preset === "drift") { out.x=(p.x||0)*time.phase; out.y=(p.y||0)*time.phase; }
     return out;
   }
-  return {version:1, presets, normalize, validateList, ease, timing, evaluate};
+  const isVisibility = m => ['modal','slide','pop'].includes(m.preset);
+  function visibility(m, progress) {
+    return {scale:m.preset==='slide'?1:Math.max(.01,m.parameters.scaleFrom+(1-m.parameters.scaleFrom)*progress),x:m.preset==='slide'?(m.parameters.x||0)*(1-progress):0,y:m.preset==='slide'?(m.parameters.y||0)*(1-progress):0,rotation:0,alpha:clamp(progress,0,1),phase:progress};
+  }
+  function recipe(name, target, saved=[]) {
+    const id=target.attributes?.FigmaNodeId;
+    if(!id)throw Error('Choose a Figma layer');
+    let additions=[];
+    if(name==='responsiveButton') {
+      if(!['TextButton','ImageButton'].includes(target.className))throw Error('Pilih layer Button untuk recipe ini.');
+      additions=[normalize({preset:'buttonScale',durationMs:180,easing:{style:'Spring',direction:'Out'},parameters:{scaleTo:1.04,pressScale:.96}},id),normalize({preset:'buttonTilt'},id)];
+    } else if(name==='panelPop') additions=[normalize({preset:'pop'},id)];
+    else if(name==='cascade') {
+      const sourceLayer=n=>!n.attributes?.FigmaNodeId?.includes('::')?n:(n.children||[]).map(sourceLayer).find(Boolean);
+      const children=(target.children||[]).filter(n=>n.properties?.Visible!==false).map(sourceLayer).filter(n=>n?.properties?.Visible!==false&&n?.attributes?.FigmaNodeId);
+      if(!children.length)throw Error('Target perlu child layer native yang terlihat.');
+      if(children.length>32)throw Error('Cascade dibatasi 32 child. Pilih container lebih kecil.');
+      additions=children.map((n,i)=>normalize({preset:'pop',delayMs:i*65,durationMs:320,parameters:{scaleFrom:.9}},n.attributes.FigmaNodeId));
+    } else throw Error('Unknown motion recipe');
+    const replaced=new Set(additions.map(m=>m.targetNodeId));
+    const result=saved.filter(m=>!replaced.has(m.targetNodeId)||(name==='responsiveButton'?!['buttonScale','buttonTilt','spin'].includes(m.preset):!isVisibility(m))).concat(additions);
+    if(result.length>128)throw Error('Maksimal 128 motion per export.');
+    for(const targetId of new Set(result.map(m=>m.targetNodeId)))validateList(result.filter(m=>m.targetNodeId===targetId),targetId);
+    return result;
+  }
+  return {version:1, presets, normalize, validateList, ease, timing, evaluate, isVisibility, visibility, recipe};
 })();
 if (typeof module !== "undefined") module.exports = FigtoBloxMotion;
 
@@ -244,6 +275,7 @@ async function ftbContentShadow(node,spec,ctx){
     try{
       frame=figma.createFrame();frame.resize(b.w,b.h);frame.fills=[];frame.clipsContent=true;frame.x=100000;frame.y=100000;
       copy=node.clone();frame.appendChild(copy);copy.rotation=0;copy.x=-b.x;copy.y=-b.y;copy.visible=true;
+      if(spec.className==='CanvasGroup')copy.opacity=1;
       const settings={format:'PNG',constraint:{type:'SCALE',value:ctx.exportScale||2},useAbsoluteBounds:true};
       const composite=await frame.exportAsync(settings);
       copy.effects=copy.effects.filter(e=>e.type!=='DROP_SHADOW');
@@ -308,14 +340,16 @@ function ftbSizing(node,plan,spec,ctx){
 function ftbCarrier(spec, layers) {
   if(!layers.length)return spec;
   const properties={...spec.properties,BackgroundTransparency:1,ClipsDescendants:false};
-  delete properties.Image;delete properties.Text;delete properties.GroupTransparency;
+  const grouped=spec.className==='CanvasGroup';
+  delete properties.Image;delete properties.Text;if(!grouped)delete properties.GroupTransparency;
   // A FillParent child cannot drive an AutomaticSize parent: keep the measured
   // visual holder and let its content retain its native intrinsic-size contract.
   delete properties.AutomaticSize;
   const flex=(spec.modifiers||[]).filter(m=>m.className==='UIFlexItem');
   spec.modifiers=(spec.modifiers||[]).filter(m=>m.className!=='UIFlexItem');
   spec.properties={...spec.properties,Position:{x:0,y:0},AnchorPoint:[0,0],Rotation:0,FTB_FillParent:true,ZIndex:layers.length+1};
-  return {name:spec.name+' Visual',className:'Frame',properties,attributes:{FigmaNodeId:spec.attributes.FigmaNodeId+'::visual',FTB_VisualCarrier:true},modifiers:flex,children:[...layers,spec]};
+  if(grouped)spec.properties.GroupTransparency=0;
+  return {name:spec.name+' Visual',className:grouped?'CanvasGroup':'Frame',properties,attributes:{FigmaNodeId:spec.attributes.FigmaNodeId+'::visual',FTB_VisualCarrier:true},modifiers:flex,children:[...layers,spec]};
 }
 async function ftbRaster(node,ctx,suffix,configure){
   const key='__FIGTOBLOX_IMG_'+(node.id+'_'+suffix).replace(/[^a-zA-Z0-9]/g,'_')+'__';
@@ -341,14 +375,14 @@ async function ftbPaintLayers(node,spec,ctx){
     const layer=make('Artwork',0);layer.className='ImageLabel';
     layer.properties.Image=await ftbRaster(node,ctx,'appearance',copy=>{
       for(const c of [...(copy.children||[])])c.remove();
-      copy.effects=[];copy.strokes=[];copy.rotation=0;
+      copy.effects=[];copy.strokes=[];copy.rotation=0;if(spec.className==='CanvasGroup')copy.opacity=1;
     });layer.properties.ScaleType='Stretch';layers.push(layer);
     ftbWarn(ctx,node,'APPEARANCE_LAYER','The layer appearance uses an image; child controls remain editable. Blend colors depend on the original backdrop and may need an explicit grouped image.');
   }else{
     // Figma paints and Roblox siblings are both applied back-to-front.
     for(const [i,fill]of fills.entries()){
       const layer=make('Fill '+(i+1),i);
-      layer.properties.BackgroundTransparency=1-(fill.opacity??1)*(node.opacity??1);
+      layer.properties.BackgroundTransparency=1-(fill.opacity??1)*(spec.className==='CanvasGroup'?1:node.opacity??1);
       if(fill.type==='SOLID')layer.properties.BackgroundColor3=rgb255(fill.color);
       else{layer.properties.BackgroundColor3=[255,255,255];layer.modifiers=[...layer.modifiers,extractGradientModifier({...fill,opacity:1})].filter(Boolean);}
       layers.push(layer);
@@ -385,6 +419,12 @@ async function convertNode(node,parent,ctx,zIndex){
   let spec=await convertBaseNode(node,parent,ctx,zIndex);
   if(!spec)return null;
   const raster=Boolean(spec.properties.Image||spec.attributes?.FTB_RasterHolder);
+  spec.attributes.FTB_ExportDecision=raster?'artwork':'native';
+  if(raster&&(node.children||[]).length){
+    const controls=[];
+    const collect=n=>{if(n!==node&&n.visible!==false){const t=parseLayerTags(n.name,n.getPluginData('figtoblox_override')||'auto').tags;const inferred=/(?:^|[ _-])(button|btn|claim|close|submit|confirm|cancel)(?:$|[ _-])/i.test(n.name);if(t.isButton||t.isTextBox||t.isScroll||t.action||t.bind||inferred||(n.reactions||[]).length)controls.push(n.name);}for(const c of n.children||[])if(c.visible!==false)collect(c);};collect(node);
+    if(controls.length)ftbWarn(ctx,node,'FLATTENED_CONTROLS',controls.length+' interactive layer(s) become artwork: '+controls.slice(0,5).join(', ')+'. Keep them outside this baked group.',{severity:'error'});
+  }
   const tags=parsed.tags,plan=FTBExportPolicy.layout(node,tags);
   if(!spec.properties.Image){
     ftbSizing(node,plan,spec,ctx);
@@ -409,6 +449,8 @@ let exportSizingMode = "scale";
 let exportLayoutPolicy = "fit";
 let exportBridgeEnabled = true;
 let bridgeSettingsWrite = Promise.resolve();
+let exportSettingsWrite = Promise.resolve();
+let layoutSettingsTouched = false;
 const exporterSessionId='fs_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
 function documentContext(){
   let localId=figma.root?.getPluginData?.('figtoblox_document_id');
@@ -592,6 +634,9 @@ function parseLayerTags(rawName, overrideMode) {
     .replace(/_(open|toggle|bind):[A-Za-z0-9_.-]+/gi, "")
     .trim();
 
+  if(overrideMode==='textlabel'){tags.isImage=false;tags.gray=false;}
+  if(overrideMode==='imagebutton'){tags.isImage=true;tags.isButton=true;}
+  if(overrideMode==='imagelabel')tags.isImage=true;
   return {
     displayName: stripped || cleanName,
     tags,
@@ -842,6 +887,8 @@ async function convertBaseNode(node, parent, ctx, zIndexCounter) {
 
   const attributes = {
     FigmaNodeId: node.id,
+    FTB_SourceOverride: overrideMode,
+    FTB_SourceType: node.type,
     ...tags.effects,
   };
   const motionData = node.getPluginData("figtoblox_motion");
@@ -890,6 +937,7 @@ async function convertBaseNode(node, parent, ctx, zIndexCounter) {
 
     const placeholderKey = `__FIGTOBLOX_IMG_${node.id.replace(/[^a-zA-Z0-9]/g, "_")}__`;
     properties.Image = placeholderKey;
+    attributes.FTB_ExportDecision='artwork';
     const renderBounds=ftbRenderBounds(node);
 
     if (ctx.exportImages) {
@@ -1136,7 +1184,7 @@ async function buildBlueprintFromSelection(options = {}) {
     sizingMode,
     layoutPolicy,
     rev: 1,
-    exporter: "figtoblox-1.1.0-polish",
+    exporter: "figtoblox-1.2.0-reliability-motion",
     documentKey: documentContext().documentKey,
     canvas: {
       w: Math.max(1, Math.round(target.width || 100)),
@@ -1291,14 +1339,20 @@ async function buildFigmaFromStudioCapture(capture) {
 }
 
 // Refresh preview whenever Figma selection changes
-async function sendSelectionPreview(mode = "hybrid") {
-  const res = await buildBlueprintFromSelection({
+let exportMode = 'hybrid', selectionPreviewRevision = 0;
+async function sendSelectionPreview(mode = exportMode) {
+  exportMode = mode;
+  const previewRevision = ++selectionPreviewRevision;
+  let res;
+  try { res = await buildBlueprintFromSelection({
     mode,
     sizingMode: exportSizingMode,
     exportImages: false,
-  });
+  }); } catch(error) { res = {ok:false,error:error.message || String(error)}; }
+  if(previewRevision !== selectionPreviewRevision)return;
   figma.ui.postMessage({
     type: "SELECTION_PREVIEW",
+    previewRevision,
     ...res,
   });
 }
@@ -1307,7 +1361,9 @@ async function setNodeMotions(nodeId, motions) {
   const node = await figma.getNodeByIdAsync(nodeId);
   if (!node || !("width" in node)) throw new Error("Motion target tidak ditemukan.");
   const normalized = FigtoBloxMotion.validateList(motions, node.id);
-  if (normalized.some(m => m.preset === "buttonScale") && !parseLayerTags(node.name, node.getPluginData("figtoblox_override")).tags.isButton) {
+  const override=node.getPluginData('figtoblox_override')||'auto';
+  const inferred=override==='auto'&&((node.reactions||[]).some(r=>r.trigger?.type==='ON_CLICK')||/(?:^|[ _-])(button|btn|claim|close|submit|confirm|cancel)(?:$|[ _-])/i.test(node.name));
+  if (normalized.some(m => ['buttonScale','buttonTilt'].includes(m.preset)) && !parseLayerTags(node.name, override).tags.isButton&&!inferred) {
     throw new Error("Button motion memerlukan layer _button atau override Button.");
   }
   if (normalized.some(m => m.preset === "flow") && !getVisibleFills(node).some(f => f.type === "GRADIENT_LINEAR")) throw new Error("Gradient flow memerlukan linear gradient pada layer.");
@@ -1329,29 +1385,40 @@ figma.ui.onmessage = async (msg) => {
   if (msg.type === "INIT" || msg.type === "REFRESH_PREVIEW") {
     figma.ui.postMessage({type:'DOCUMENT_CONTEXT',...documentContext()});
     if (msg.type === "INIT") {
-      exportBridgeEnabled = (await figma.clientStorage.getAsync('figtoblox_bridge_enabled:'+documentContext().documentKey)) !== false;
-      figma.ui.postMessage({type:'BRIDGE_SETTINGS',enabled:exportBridgeEnabled});
-      const savedSizingMode = await figma.clientStorage.getAsync("figtoblox_sizing_mode");
-      const savedPolicy = await figma.clientStorage.getAsync("figtoblox_layout_policy");
-      if (["fit","design","constraints"].includes(savedPolicy)) exportLayoutPolicy=savedPolicy;
-      if (savedSizingMode === "scale" || savedSizingMode === "offset") exportSizingMode = savedSizingMode;
+      try {
+        exportBridgeEnabled = (await figma.clientStorage.getAsync('figtoblox_bridge_enabled:'+documentContext().documentKey)) !== false;
+        figma.ui.postMessage({type:'BRIDGE_SETTINGS',enabled:exportBridgeEnabled});
+      } catch {
+        exportBridgeEnabled=false;
+        figma.ui.postMessage({type:'BRIDGE_SETTINGS',enabled:false,error:'Pengaturan tidak bisa dibaca. Bridge dimatikan; klik ON untuk mencoba lagi.'});
+      }
+      try {
+        const savedSizingMode = await figma.clientStorage.getAsync("figtoblox_sizing_mode");
+        const savedPolicy = await figma.clientStorage.getAsync("figtoblox_layout_policy");
+        if (!layoutSettingsTouched&&["fit","design","constraints"].includes(savedPolicy)) exportLayoutPolicy=savedPolicy;
+        if (!layoutSettingsTouched&&(savedSizingMode === "scale" || savedSizingMode === "offset")) exportSizingMode = savedSizingMode;
+      } catch { figma.ui.postMessage({type:'EXPORT_SETTING_ERROR',error:'Pengaturan layout tidak bisa dibaca; memakai Scale / Fit untuk panel ini.'}); }
       figma.ui.postMessage({type: "EXPORT_SETTINGS", sizingMode: exportSizingMode, layoutPolicy:exportLayoutPolicy});
     }
-    await sendSelectionPreview(msg.mode || "hybrid");
+    await sendSelectionPreview(msg.type==='INIT'?exportMode:msg.mode || exportMode);
   } else if (msg.type === 'SET_BRIDGE_ENABLED') {
     if(typeof msg.enabled!=='boolean')return;
     exportBridgeEnabled=msg.enabled;
     const key='figtoblox_bridge_enabled:'+documentContext().documentKey,value=exportBridgeEnabled;
     bridgeSettingsWrite=bridgeSettingsWrite.catch(()=>{}).then(()=>figma.clientStorage.setAsync(key,value));
-    try{await bridgeSettingsWrite;}catch{figma.ui.postMessage({type:'BRIDGE_SETTING_ERROR',error:'Pengaturan Bridge belum tersimpan. Toggle tetap berlaku untuk panel ini.'});}
+    try{await bridgeSettingsWrite;figma.ui.postMessage({type:'BRIDGE_SETTING_SAVED',requestId:msg.requestId,enabled:value});}catch{figma.ui.postMessage({type:'BRIDGE_SETTING_ERROR',requestId:msg.requestId,error:'Pengaturan Bridge belum tersimpan. Toggle tetap berlaku untuk panel ini; coba lagi sebelum menutup plugin.'});}
   } else if (msg.type === "SET_SIZING_MODE") {
     if (msg.sizingMode !== "scale" && msg.sizingMode !== "offset") return;
+    layoutSettingsTouched=true;
     exportSizingMode = msg.sizingMode;
     if (["fit","design","constraints"].includes(msg.layoutPolicy)) exportLayoutPolicy=msg.layoutPolicy;
-    await figma.clientStorage.setAsync("figtoblox_sizing_mode", exportSizingMode);
-    await figma.clientStorage.setAsync("figtoblox_layout_policy", exportLayoutPolicy);
-    await sendSelectionPreview(msg.mode || "hybrid");
-  } else if (msg.type === "MOTION_PREVIEW" || msg.type === "SET_NODE_MOTIONS" || msg.type === "IMPORT_RESOURCE") {
+    const mode=exportSizingMode,policy=exportLayoutPolicy;
+    const preview=sendSelectionPreview(msg.mode || exportMode);
+    exportSettingsWrite=exportSettingsWrite.catch(()=>{}).then(async()=>{await figma.clientStorage.setAsync('figtoblox_sizing_mode',mode);await figma.clientStorage.setAsync('figtoblox_layout_policy',policy);});
+    await preview;
+    try{await exportSettingsWrite;}catch{figma.ui.postMessage({type:'EXPORT_SETTING_ERROR',error:'Pengaturan layout belum tersimpan; pilihan panel tetap berlaku.'});}
+  } else if (msg.type === "MOTION_PREVIEW" || msg.type === "SET_NODE_MOTIONS" || msg.type === "SET_MOTION_RECIPE" || msg.type === "IMPORT_RESOURCE") {
+    const motionSelectionRevision=selectionPreviewRevision;
     try {
       const root = await figma.getNodeByIdAsync(msg.rootId);
       if (!root || !figma.currentPage.selection.includes(root)) throw new Error("Selection berubah. Pilih frame tujuan lalu refresh preview.");
@@ -1359,7 +1426,20 @@ figma.ui.onmessage = async (msg) => {
       let parent = target;
       while (parent && parent !== root) parent = parent.parent;
       if (!parent) throw new Error("Target bukan bagian dari frame preview.");
+      if(!figma.currentPage.selection.includes(root))throw Error('Selection berubah; operasi motion dibatalkan.');
       if (msg.type === "SET_NODE_MOTIONS") await setNodeMotions(target.id, msg.motions);
+      if (msg.type === 'SET_MOTION_RECIPE') {
+        const before=await buildBlueprintFromSelection({nodeId:root.id,mode:msg.mode||exportMode,exportImages:false});
+        if(!before.ok)throw Error(before.error);
+        let targetSpec;
+        const find=n=>{if(n.attributes?.FigmaNodeId===target.id)targetSpec=n;for(const child of n.children||[])find(child);};find(before.blueprint.root);
+        if(!targetSpec)throw Error('Target tidak tersedia sebagai layer terpisah; periksa mode artwork.');
+        const next=FigtoBloxMotion.recipe(msg.recipe,targetSpec,before.blueprint.motions||[]);
+        const changed=new Set([...next,...before.blueprint.motions].map(m=>m.targetNodeId)),rollback=[];
+        try {
+          for(const id of changed){const n=await figma.getNodeByIdAsync(id);if(!n)throw Error('Layer recipe tidak ditemukan: '+id);rollback.push([n,n.getPluginData('figtoblox_motion')]);await setNodeMotions(id,next.filter(m=>m.targetNodeId===id));}
+        } catch(error){for(const [n,value]of rollback)n.setPluginData('figtoblox_motion',value);throw error;}
+      }
       if (msg.type === "IMPORT_RESOURCE") {
         if (!("appendChild" in target)) throw new Error("Pilih Frame/Group untuk menambahkan artwork.");
         if (typeof msg.base64 !== "string" || msg.base64.length > 14000000) throw new Error("PNG/JPG maksimal 10 MB.");
@@ -1370,9 +1450,10 @@ figma.ui.onmessage = async (msg) => {
         rect.x = 0; rect.y = 0; rect.fills = [{type: "IMAGE", imageHash: image.hash, scaleMode: "FIT"}];
         rect.setPluginData("figtoblox_resource", JSON.stringify({sourceUrl: String(msg.sourceUrl || "").slice(0, 2048), creator: String(msg.creator || "").slice(0, 200), usageNote: String(msg.usageNote || "").slice(0, 1000), fileName: String(msg.name || "").slice(0, 200)}));
       }
-      const result = await buildBlueprintFromSelection({nodeId: root.id, sizingMode: msg.sizingMode || exportSizingMode, layoutPolicy:msg.layoutPolicy||exportLayoutPolicy, exportImages: true, exportScale: 1});
+      const result = await buildBlueprintFromSelection({nodeId: root.id, mode:msg.mode||exportMode, sizingMode: msg.sizingMode || exportSizingMode, layoutPolicy:msg.layoutPolicy||exportLayoutPolicy, exportImages: true, exportScale: 1});
+      if(motionSelectionRevision!==selectionPreviewRevision||!figma.currentPage.selection.includes(root))return;
       figma.ui.postMessage({type: "MOTION_SCENE", ...result});
-      await sendSelectionPreview(msg.mode || "hybrid");
+      await sendSelectionPreview(msg.mode || exportMode);
     } catch (err) { figma.ui.postMessage({type: "MOTION_ERROR", error: err.message || String(err)}); }
   } else if (msg.type === "OPEN_RESOURCE_LIBRARY") {
     figma.openExternal("https://ui-resources.com/");
@@ -1386,6 +1467,7 @@ figma.ui.onmessage = async (msg) => {
     });
     figma.ui.postMessage({
       type: msg.type === "EXPORT_HANDOFF" ? "HANDOFF_PAYLOAD_READY" : msg.type === "EXPORT_FOR_BRIDGE" ? "BRIDGE_PAYLOAD_READY" : "JSON_PAYLOAD_READY",
+      bridgeGeneration:msg.bridgeGeneration,
       ...res,
     });
   } else if (msg.type === "SCROLL_FIX") {
@@ -1393,13 +1475,13 @@ figma.ui.onmessage = async (msg) => {
     if(node&&node.parent){
       if(msg.reset)node.setPluginData('figtoblox_scroll_fix','');
       else node.setPluginData('figtoblox_scroll_fix',JSON.stringify({sourceW:node.width,sourceH:node.height,w:Math.max(1,Math.min(node.width,node.parent.width-node.x)),h:Math.max(1,Math.min(node.height,node.parent.height-node.y))}));
-      await sendSelectionPreview(msg.mode||'hybrid');
+      await sendSelectionPreview(msg.mode||exportMode);
     }
   } else if (msg.type === "SET_LAYER_OVERRIDE") {
     const node = await figma.getNodeByIdAsync(msg.nodeId);
     if (node) {
       node.setPluginData("figtoblox_override", msg.override || "auto");
-      await sendSelectionPreview(msg.mode || "hybrid");
+      await sendSelectionPreview(msg.mode || exportMode);
     }
   } else if (msg.type === "SELECT_NODE") {
     const node = await figma.getNodeByIdAsync(msg.nodeId);
@@ -1448,7 +1530,7 @@ figma.ui.onmessage = async (msg) => {
         ok: true,
         result: safeResult,
       });
-      await sendSelectionPreview(msg.mode || "hybrid");
+      await sendSelectionPreview(msg.mode || exportMode);
     } catch (err) {
       figma.ui.postMessage({
         type: "EXECUTE_FIGMA_CODE_RESULT",

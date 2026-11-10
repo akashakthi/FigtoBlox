@@ -1,5 +1,8 @@
 {
   "buttonScale": {"label":"Button hover / press","trigger":"hover","durationMs":150,"parameters":{"scaleTo":1.06,"pressScale":0.94}},
+  "buttonTilt": {"label":"Button hover tilt","trigger":"hover","durationMs":180,"easing":{"style":"Spring","direction":"Out"},"parameters":{"degrees":-3,"pressDegrees":0}},
+  "pop": {"label":"Spring pop + fade","trigger":"show","durationMs":360,"easing":{"style":"Spring","direction":"Out"},"parameters":{"scaleFrom":0.82}},
+  "pulse": {"label":"Gentle breathing scale","trigger":"idle","durationMs":2400,"repeatCount":-1,"parameters":{"amplitude":0.025}},
   "modal": {"label":"Modal pop + fade","trigger":"show","durationMs":280,"parameters":{"scaleFrom":0.88}},
   "slide": {"label":"Slide + fade","trigger":"show","durationMs":300,"parameters":{"x":0,"y":40,"unit":"designPx"}},
   "float": {"label":"Float","trigger":"idle","durationMs":2200,"repeatCount":-1,"parameters":{"x":0,"y":8,"unit":"designPx"}},

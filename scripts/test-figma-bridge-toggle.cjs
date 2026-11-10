@@ -9,7 +9,7 @@ const {chromium}=createRequire(path.join(deps,'_resolver.cjs'))('playwright');
  const browser=await chromium.launch({headless:true,channel:'msedge'});
  try{
   const page=await browser.newPage({viewport:{width:420,height:640}}),errors=[],requests=[];
-  let offline=false;
+  let offline=false,registrationFailure=false,pollFailure=false;
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
    window.savedBridge=false;window.sandboxMessages=[];
@@ -20,12 +20,16 @@ const {chromium}=createRequire(path.join(deps,'_resolver.cjs'))('playwright');
      window.postMessage({pluginMessage:{type:'DOCUMENT_CONTEXT',documentKey:'local:toggle',sessionId:'fs_toggle_browser_fixture',fileName:'Fixture'}},'*');
      window.postMessage({pluginMessage:{type:'BRIDGE_SETTINGS',enabled:window.savedBridge}},'*');
     }
-    if(msg.type==='SET_BRIDGE_ENABLED')window.savedBridge=msg.enabled;
+    if(msg.type==='SET_BRIDGE_ENABLED'){
+     window.savedBridge=msg.enabled;
+     window.postMessage({pluginMessage:window.failSave?{type:'BRIDGE_SETTING_ERROR',requestId:msg.requestId,error:'Fixture storage failure'}:{type:'BRIDGE_SETTING_SAVED',requestId:msg.requestId,enabled:msg.enabled}},'*');
+    }
    });
   });
   await page.route('http://localhost:8790/**',async route=>{
    const endpoint=new URL(route.request().url()).pathname;requests.push(endpoint);
    if(offline&&endpoint==='/api/status')return route.abort();
+   if(registrationFailure&&endpoint==='/api/figma/connection'||pollFailure&&endpoint==='/api/figma/poll')return route.fulfill({status:503,json:{ok:false,error:'Fixture unavailable'}});
    await route.fulfill({json:endpoint==='/api/status'?{ok:true,activeStudioCount:1,openCloudConfigured:false}:{ok:true,pendingFigmaExec:null}});
   });
   await page.goto(pathToFileURL(path.resolve(__dirname,'../figma-plugin/dist/ui.html')).href);
@@ -68,8 +72,29 @@ const {chromium}=createRequire(path.join(deps,'_resolver.cjs'))('playwright');
   await page.waitForTimeout(100);
   assert.equal(await page.locator('#bridgeText').textContent(),'Koneksi dimatikan');
   assert.equal(await toggle.getAttribute('aria-checked'),'false');
+  await page.unroute('http://localhost:8790/api/status');
+  registrationFailure=true;await toggle.click();
+  await page.waitForFunction(()=>document.getElementById('bridgeText').textContent.includes('Offline'));
+  assert.equal(await page.locator('#btnSendLive').isDisabled(),true);
+  registrationFailure=false;await page.locator('#bridgeReconnect').click();
+  await page.waitForFunction(()=>document.getElementById('bridgeText').textContent.includes('Studio Live'));
+  pollFailure=true;await page.evaluate(()=>window.postMessage({pluginMessage:{type:'BRIDGE_TICK'}},'*'));
+  await page.waitForFunction(()=>document.getElementById('bridgeText').textContent.includes('Offline'));
+  assert.equal(await page.locator('#btnSendLive').isDisabled(),true);
+  pollFailure=false;await page.locator('#bridgeReconnect').click();
+  await page.waitForFunction(()=>document.getElementById('bridgeText').textContent.includes('Studio Live'));
+  await page.evaluate(()=>{window.failSave=true;});await toggle.click();
+  await page.waitForFunction(()=>document.getElementById('bridgeSettingStatus').textContent.includes('storage failure'));
+  await page.evaluate(()=>{window.failSave=false;document.getElementById('bridgeToggle').click();document.getElementById('bridgeToggle').click();document.getElementById('bridgeToggle').click();});
+  await page.waitForFunction(()=>document.getElementById('bridgeText').textContent.includes('Studio Live'));
+  await page.evaluate(()=>window.postMessage({pluginMessage:{type:'BRIDGE_SETTING_ERROR',requestId:0,error:'STALE SAVE ERROR'}},'*'));
+  await page.waitForTimeout(80);assert.ok(!(await page.locator('#bridgeSettingStatus').textContent()).includes('STALE'));
+  const staleGeneration=await page.evaluate(()=>bridgeGeneration);await toggle.click();await toggle.click();
+  await page.waitForFunction(()=>document.getElementById('bridgeText').textContent.includes('Studio Live'));
+  await page.evaluate(g=>window.postMessage({pluginMessage:{type:'BRIDGE_PAYLOAD_READY',bridgeGeneration:g,ok:true,blueprint:{},images:{}}},'*'),staleGeneration);
+  await page.waitForTimeout(80);assert.ok(!requests.includes('/api/export'));
   assert.deepEqual(errors,[]);
   await page.screenshot({path:path.resolve(__dirname,'../bridge-local/data/figma-bridge-toggle.png')});
-  console.log('PASS Figma panel: saved OFF, ON/reconnect, polling stops, delayed response ignored, uploads blocked, Copy JSON available; no page errors.');
+  console.log('PASS Figma panel: saved OFF, ON/reconnect, registration/poll failures, persistence ACK/error, rapid toggles, stale responses/exports blocked, Copy JSON; no page errors.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

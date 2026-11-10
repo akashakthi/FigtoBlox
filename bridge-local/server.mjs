@@ -7,6 +7,7 @@ import { HUD_RESTYLE_SCRIPT } from "./hud-restyle-script.mjs";
 import { FigmaSessions } from "./figma-sessions.mjs";
 import { processArtwork } from "./artwork.mjs";
 import { makeHandoff } from "./handoff.mjs";
+import Review from '../shared/review-core.cjs';
 
 
 const __filename = fileURLToPath(import.meta.url);
@@ -438,7 +439,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         service: "figtoblox-bridge-local",
-        version: "1.0.0",
+        version: "1.2.0",
+        capabilities: {exportReview:true,documentConnection:true},
         openCloudConfigured: Boolean(envConfig.ROBLOX_API_KEY && envConfig.ROBLOX_CREATOR_ID),
         creatorType: envConfig.ROBLOX_CREATOR_TYPE || "User",
         creatorId: envConfig.ROBLOX_CREATOR_ID || "",
@@ -485,6 +487,18 @@ const server = http.createServer(async (req, res) => {
       if(!body.blueprint?.root||!body.blueprint?.canvas)return sendJson(res,400,{error:"Blueprint required"});
       const bytes=makeHandoff(body.blueprint,body.images);
       res.writeHead(200,{"Content-Type":"application/zip","Content-Disposition":"attachment; filename=FigtoBlox-handoff.zip"});res.end(Buffer.from(bytes));return;
+    }
+    // Read-only source review: no uploads, queues or Studio changes.
+    if(req.method==='POST'&&pathname==='/api/export/preview'){
+      const {blueprint}=await readJsonBody(req);
+      try{
+        if(!blueprint?.canvas||!blueprint?.documentKey)throw Error('Review needs canvas and document identity');
+        Review.index(blueprint);
+        const rootId=blueprint.root.attributes.FigmaNodeId;
+        const previous=[...blueprintsByTransfer.values()].filter(e=>e.blueprint.documentKey===blueprint.documentKey&&e.blueprint.root?.attributes?.FigmaNodeId===rootId).sort((a,b)=>b.seq-a.seq)[0];
+        const receipt=previous&&liveQueue.find(item=>item.transferId===previous.transferId&&item.seq===previous.seq);
+        return sendJson(res,200,{ok:true,diff:Review.diff(previous?.blueprint,blueprint),previous:previous?{code:previous.code,rev:previous.rev,status:receipt?.status||'stored'}:null});
+      }catch(error){return sendJson(res,400,{ok:false,error:error.message});}
     }
     // 3. Receive Export from Figma Plugin (Blueprint + Optional Base64 Images)
     if (req.method === "POST" && pathname === "/api/export") {

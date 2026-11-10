@@ -31,13 +31,13 @@
         "properties": {
           "id": {"type":"string","minLength":1,"maxLength":100},
           "targetNodeId": {"type":"string","minLength":1,"maxLength":256},
-          "preset": {"enum":["buttonScale","modal","slide","float","spin","shine","drift","flow","beam"]},
+          "preset": {"enum":["buttonScale","buttonTilt","pop","pulse","modal","slide","float","spin","shine","drift","flow","beam"]},
           "trigger": {"enum":["hover","press","show","hide","idle"]},
           "durationMs": {"type":"number","minimum":20,"maximum":60000},
           "delayMs": {"type":"number","minimum":0,"maximum":60000},
           "repeatCount": {"type":"integer","minimum":-1,"maximum":100},
           "reverses": {"type":"boolean"},
-          "easing": {"type":"object","additionalProperties":false,"required":["style","direction"],"properties":{"style":{"enum":["Linear","Quad","Sine"]},"direction":{"enum":["In","Out","InOut"]}}},
+          "easing": {"type":"object","additionalProperties":false,"required":["style","direction"],"properties":{"style":{"enum":["Linear","Quad","Sine","Cubic","Back","Spring"]},"direction":{"enum":["In","Out","InOut"]}}},
           "parameters": {"type":"object"}
         }
       }

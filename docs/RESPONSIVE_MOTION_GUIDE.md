@@ -28,6 +28,9 @@ Pada constraints, teks/corner/gap tetap piksel. Ini bukan breakpoint otomatis, k
 | Preset | Kebutuhan/parameter |
 |---|---|
 | Button hover / press | Target `_button`/Button override; scaleTo, pressScale |
+| Button hover tilt | Button; degrees, pressDegrees; rotasi kembali ke sudut desain |
+| Spring pop + fade | Show/Hide; scaleFrom, default Spring Out |
+| Gentle breathing scale | Idle; amplitude 0–0.15; bisa digabung dengan buttonScale/pop |
 | Modal pop + fade | Show/Hide; scaleFrom |
 | Slide + fade | Show/Hide; x/y, designPx atau parentFraction |
 | Float | Idle; x/y, unit, periode |
@@ -37,7 +40,11 @@ Pada constraints, teks/corner/gap tetap piksel. Ini bukan breakpoint otomatis, k
 | Gradient flow | Linear gradient; rotasi gradient |
 | Beam formation | Idle; opacity, lebar, jumlah 1–8 |
 
-Waktu spec dalam ms. Easing Linear/Quad/Sine, arah In/Out/InOut. Loop idle mendukung repeatCount -1 (selamanya) atau 0–100 dan reverse. Transisi state tidak repeat/reverse. Batas 8 motion/node dan 128/UI. Channel yang berbenturan ditolak. Native Auto Layout child memerlukan inner content untuk slide/float agar layout dan motion tidak menulis posisi yang sama. UIScale manual yang tidak dimiliki plugin dipertahankan; runtime melewati efek scale dengan warning.
+Waktu spec dalam ms. Easing Linear/Quad/Sine/Cubic/Back/Spring, arah In/Out/InOut. Spring adalah kurva osilasi teredam yang dinormalisasi, bukan integrator fisika dengan momentum. Loop idle mendukung repeatCount -1 (selamanya) atau 0–100 dan reverse. Transisi state tidak repeat/reverse. Batas 8 motion/node dan 128/UI. Channel yang berbenturan ditolak. Native Auto Layout child memerlukan inner content untuk slide/float agar layout dan motion tidak menulis posisi yang sama. UIScale manual yang tidak dimiliki plugin dipertahankan; runtime melewati efek scale dengan warning.
+
+Sejak 1.2, **Recipe** menyediakan Responsive button (spring scale + hover tilt), Panel pop, serta Children cascade (pop berurutan tiap 65 ms, maksimal 32 child langsung). **Preview recipe** hanya membuat draft; **Apply recipe** menyimpan metadata lewat exporter. Recipe mengganti motion sejenis dan mempertahankan efek lain yang kompatibel. Wrapper visual dapat membuat motion source hanya menggerakkan foreground; periksa shadow/artwork pendamping di Play.
+
+Hover/Press/Release dan Show/Hide melanjutkan pose terakhir ketika diinterupsi; Hover tidak mengulang clock efek idle. Entrance Show diulang setelah ancestor ditampilkan kembali. Reduced motion menghapus gerakan dan menyelesaikan state Hide tanpa menunggu delay.
 
 Runtime memakai satu RenderStepped clock per animated UI, channel UIScale `k_motion`, overlay lokal yang terbatas dan cleanup saat owner/screen dihancurkan. Legacy efek dekoratif pada target modern dimatikan agar tidak berjalan dua kali; binding/action gameplay tetap terpisah.
 
@@ -64,6 +71,8 @@ MCP preview/send juga menerima `layoutPolicy: "fit" | "design" | "constraints"`.
 ```powershell
 npm --prefix mcp-server test
 node scripts/test-motion-preview.cjs
+node scripts/test-figma-bridge-toggle.cjs
+node scripts/test-export-review.cjs
 rojo build studio-plugin/default.project.json -o dist/FigtoBlox.rbxm
 ```
 

@@ -26,7 +26,7 @@ FTBPolishInstaller = require(script:WaitForChild("PolishInstaller"))
 FTBImportContract = require(script:WaitForChild("ImportContract"))
 FTBAssets = require(script:WaitForChild("AssetPanel"))
 FTB_LayoutPolicy = "fit"
-local FW_BUILD = "FigtoBlox 1.1 · Layout & Fidelity"
+local FW_BUILD = "FigtoBlox 1.2 · Reliability & Motion"
 local TEXT_SIZE_FACTOR = 1.16 -- matches the old plugin exactly
 -- Where the exporter's baseline reference sits inside Roblox's line box. The
 -- exporter measures the bottom of H's ink; usually that is the typographic

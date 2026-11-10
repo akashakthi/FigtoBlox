@@ -28,7 +28,7 @@
     const defaults = M.presets[el('motionPreset').value];
     el('motionTrigger').value=m?.trigger || defaults.trigger; el('motionDuration').value=m?.durationMs || defaults.durationMs;
     el('motionDelay').value=m?.delayMs || 0; el('motionRepeat').value=m?.repeatCount ?? defaults.repeatCount ?? 0;
-    el('motionReverse').checked=m?.reverses || false; el('motionEase').value=m?.easing.style || (defaults.trigger === 'idle' ? 'Linear':'Quad');
+    el('motionReverse').checked=m?.reverses || false; el('motionEase').value=m?.easing.style || defaults.easing?.style || (defaults.trigger === 'idle' ? 'Linear':'Quad');
     el('motionDirection').value=m?.easing.direction || 'Out'; parameterFields(m?.parameters || defaults.parameters);
     el('motionList').textContent=matching.length ? 'Saved: ' + matching.map(m=>M.presets[m.preset].label).join(', ') : 'Belum ada motion tersimpan pada target ini.';
     filling = false; draft = saved; rebuildGroups(); paint(0);
@@ -92,7 +92,8 @@
     groups.clear();
     for(const m of draft) {
       const node=nodes.get(m.targetNodeId); if(!node)continue;
-      const g={...node,motion:m,elapsed:0,fromScale:1,currentScale:1,state:'rest',hiding:el('motionEvent').value==='hide'};
+      const g={...node,motion:m,elapsed:0,fromScale:1,currentScale:1,fromTilt:0,currentTilt:0,progress:0,fromProgress:0,state:'rest',hiding:el('motionEvent').value==='hide'};
+      if(M.isVisibility(m)&&m.trigger==='hide'){g.progress=1;g.fromProgress=1;g.elapsed=m.delayMs+m.durationMs;}
       if(m.preset==='shine'||m.preset==='beam') {
         const overlay=document.createElement('div');overlay.dataset.motionOverlay='1'; Object.assign(overlay.style,{position:'absolute',inset:'0',overflow:'hidden',borderRadius:'inherit',pointerEvents:'none',zIndex:'2'});g.pieces=[];
         for(let i=0;i<(m.preset==='beam'?m.parameters.count:1);i++) {
@@ -108,16 +109,22 @@
       if(!reduced)g.elapsed+=dt;const m=g.motion;
       const sampleTime=g.hiding?m.delayMs+Math.max(0,m.durationMs-Math.max(0,g.elapsed-m.delayMs)):g.elapsed;
       let sample=M.evaluate(m,sampleTime,g.state);
-      if(m.preset==='buttonScale') {
+      if(M.isVisibility(m)) {
+        g.progress=g.fromProgress+((g.hiding?0:1)-g.fromProgress)*M.ease((g.elapsed-m.delayMs)/m.durationMs,m.easing.style,m.easing.direction);
+        sample=M.visibility(m,g.progress);
+      } else if(m.preset==='buttonScale') {
         const goal=g.state==='press'?m.parameters.pressScale:g.state==='hover'?m.parameters.scaleTo:1;
         g.currentScale=g.fromScale+(goal-g.fromScale)*M.ease((g.elapsed-m.delayMs)/m.durationMs,m.easing.style,m.easing.direction); sample.scale=g.currentScale;
+      } else if(m.preset==='buttonTilt') {
+        const goal=g.state==='press'?m.parameters.pressDegrees:g.state==='hover'?m.parameters.degrees:0;
+        g.currentTilt=g.fromTilt+(goal-g.fromTilt)*M.ease((g.elapsed-m.delayMs)/m.durationMs,m.easing.style,m.easing.direction);sample.rotation=g.currentTilt;
       }
-      if(reduced)sample={scale:1,x:0,y:0,rotation:0,alpha:g.hiding?0:1,phase:0};
+      if(reduced){g.currentScale=1;g.currentTilt=0;g.progress=g.hiding?0:1;sample={scale:1,x:0,y:0,rotation:0,alpha:g.progress,phase:0};}
       const t=transforms.get(g.element)||{scale:1,x:0,y:0,rotation:g.baseRotation};
       const parentSize=g.element.parentElement;
       const dx=sample.x*(m.parameters.unit==='parentFraction'?parentSize.clientWidth:scale),dy=sample.y*(m.parameters.unit==='parentFraction'?parentSize.clientHeight:scale);
       if(m.preset!=='drift'){t.x+=dx;t.y+=dy;}if(m.preset!=='flow')t.rotation+=sample.rotation;t.scale*=sample.scale;transforms.set(g.element,t);
-      if(m.preset==='modal'||m.preset==='slide')alphas.set(g.element,(alphas.get(g.element)||1)*sample.alpha);
+      if(M.isVisibility(m))alphas.set(g.element,(alphas.get(g.element)||1)*sample.alpha);
       if(g.overlay){g.overlay.style.display=reduced?'none':'block';g.pieces.forEach((piece,i)=>{const phase=(sample.phase+i/g.pieces.length)%1;piece.style.left=`${m.preset==='beam'?(i+1)/(g.pieces.length+1)*100:(-m.parameters.width+phase*(1+m.parameters.width*2))*100}%`;piece.style.top=`${m.preset==='beam'?(1-phase*1.7)*100:-50}%`;});}
       if(m.preset==='drift') {if(reduced)Object.assign(g.element.style,g.baseImage);else{g.element.style.backgroundRepeat='repeat';g.element.style.backgroundSize=`${Math.max(64,Math.abs(m.parameters.x||0))*scale}px ${Math.max(64,Math.abs(m.parameters.y||0))*scale}px`;g.element.style.backgroundPosition=`${dx}px ${dy}px`;}}
       if(m.preset==='flow') {
@@ -132,9 +139,16 @@
     if(!playing)return;const dt=previous?Math.min(now-previous,100):0;previous=now;elapsed+=dt;paint(dt);el('motionScrub').value=String(elapsed%6000);raf=requestAnimationFrame(frame);
   }
   function pause(){playing=false;if(raf!==null)cancelAnimationFrame(raf);raf=null;previous=0;}
-  function trigger(state,nodeId) {for(const g of groups.values())if(!nodeId||g.motion.targetNodeId===nodeId){g.fromScale=g.currentScale;g.state=state;g.hiding=state==='hide';g.elapsed=0;}if(!playing){playing=true;raf=requestAnimationFrame(frame);}}
+  function trigger(state,nodeId) {
+    for(const g of groups.values())if(!nodeId||g.motion.targetNodeId===nodeId){
+      const visibility=M.isVisibility(g.motion),button=['buttonScale','buttonTilt'].includes(g.motion.preset);
+      if(visibility&&!['show','hide'].includes(state)||button&&!['hover','press','rest'].includes(state)||!visibility&&!button&&['hover','press','rest'].includes(state))continue;
+      g.fromScale=g.currentScale;g.fromTilt=g.currentTilt;g.fromProgress=g.progress;g.state=state;g.hiding=state==='hide';g.elapsed=0;
+    }
+    if(!playing){playing=true;raf=requestAnimationFrame(frame);}
+  }
   function sceneMessage(payload) {
-    if(!payload.ok||!payload.blueprint){pause();return;}
+    if(!payload.ok||!payload.blueprint){pause();scene=null;saved=[];draft=[];nodes.clear();groups.clear();el('motionScene').replaceChildren();el('motionTarget').replaceChildren();notice(payload.error||'Pilih frame untuk preview.',true);return;}
     if(scene?.blueprint.root.attributes?.FigmaNodeId!==payload.blueprint.root.attributes?.FigmaNodeId)imageCache={};
     scene=payload;Object.assign(imageCache,payload.images||{});saved=payload.blueprint.motions||[];draft=saved;
     const current=targetId();el('motionTarget').replaceChildren();
@@ -147,9 +161,14 @@
   for(const id of ['motionTrigger','motionDuration','motionDelay','motionRepeat','motionReverse','motionEase','motionDirection'])el(id).addEventListener('change',updateDraft);
   el('motionResolution').addEventListener('change',renderScene);el('motionReduced').addEventListener('change',()=>paint(0));
   el('motionPlay').addEventListener('click',()=>trigger(el('motionEvent').value));el('motionPause').addEventListener('click',pause);
-  el('motionReset').addEventListener('click',()=>{pause();elapsed=0;for(const g of groups.values()){g.elapsed=0;g.state='rest';g.currentScale=1;g.fromScale=1;g.hiding=false;}el('motionScrub').value='0';for(const node of nodes.values()){node.element.style.transform=`rotate(${node.baseRotation}deg)`;node.element.style.opacity='1';node.element.style.background=node.baseBackground;Object.assign(node.element.style,node.baseImage);}for(const g of groups.values())if(g.overlay)g.overlay.style.display='none';});
+  el('motionReset').addEventListener('click',()=>{pause();elapsed=0;for(const g of groups.values()){g.elapsed=0;g.state='rest';g.currentScale=1;g.fromScale=1;g.currentTilt=0;g.fromTilt=0;g.progress=0;g.fromProgress=0;g.hiding=false;}el('motionScrub').value='0';for(const node of nodes.values()){node.element.style.transform=`rotate(${node.baseRotation}deg)`;node.element.style.opacity='1';node.element.style.background=node.baseBackground;Object.assign(node.element.style,node.baseImage);}for(const g of groups.values())if(g.overlay)g.overlay.style.display='none';});
   el('motionScrub').addEventListener('input',()=>{pause();elapsed=Number(el('motionScrub').value);for(const g of groups.values())g.elapsed=elapsed;paint(0);});
-  const request=type=>({type,rootId:scene?.blueprint.root.attributes?.FigmaNodeId,nodeId:targetId(),sizingMode:document.querySelector('input[name="sizingMode"]:checked').value,layoutPolicy:el('layoutPolicy').value});
+  const request=type=>({type,rootId:scene?.blueprint.root.attributes?.FigmaNodeId,nodeId:targetId(),mode:el('modeSelect').value,sizingMode:document.querySelector('input[name="sizingMode"]:checked').value,layoutPolicy:el('layoutPolicy').value});
+  function recipePreview(){
+    try{const target=nodes.get(targetId())?.spec;if(!target)throw Error('Pilih target layer.');draft=M.recipe(el('motionRecipe').value,target,saved);rebuildGroups();elapsed=0;paint(0);notice('Recipe preview belum disimpan. Klik Play lalu Apply recipe jika sesuai.');return true;}catch(error){notice(error.message,true);return false;}
+  }
+  el('motionRecipePreview').addEventListener('click',recipePreview);
+  el('motionRecipeApply').addEventListener('click',()=>{if(recipePreview())post({...request('SET_MOTION_RECIPE'),recipe:el('motionRecipe').value});});
   el('motionLoad').addEventListener('click',()=>{post(request('MOTION_PREVIEW'));notice('Loading source artwork…');});
   el('motionApply').addEventListener('click',()=>{try{const next=selectedSpec();const motions=M.validateList([...saved.filter(m=>m.targetNodeId===targetId()&&m.preset!==next.preset),next],targetId());post({...request('SET_NODE_MOTIONS'),motions});}catch(error){notice(error.message,true);}});
   el('motionRemove').addEventListener('click',()=>post({...request('SET_NODE_MOTIONS'),motions:saved.filter(m=>m.targetNodeId===targetId()&&m.preset!==el('motionPreset').value)}));

@@ -64,3 +64,13 @@ test('shadow extraction removes foreground without doubling its opacity',()=>{
  const fg=new PNG({width:2,height:1}),composite=new PNG({width:2,height:1});fg.data.set([255,255,255,255,0,0,0,0]);composite.data.set([255,255,255,255,10,20,30,128]);
  const result=PNG.sync.read(processArtwork(PNG.sync.write(composite),{shadowForegroundBase64:PNG.sync.write(fg).toString('base64'),cleanEdges:false}).bytes);assert.equal(result.data[3],0);assert.deepEqual([...result.data.slice(4)],[10,20,30,128]);
 });
+test('layered CanvasGroup opacity affects the composite once, including its separate fills',async()=>{
+ const root=node({opacity:.5,fills:[{type:'SOLID',color:{r:1,g:0,b:0},opacity:.4},{type:'SOLID',color:{r:0,g:0,b:1}}],children:[node()]});
+ const out=(await exporter(root)()).blueprint.root;assert.equal(out.className,'CanvasGroup');assert.equal(out.properties.GroupTransparency,.5);assert.equal(out.children[0].properties.BackgroundTransparency,.6);assert.equal(out.children.at(-1).properties.GroupTransparency,0);
+});
+test('baked controls are diagnosed and editable text override beats an image naming tag',async()=>{
+ const child=node({name:'Buy_button'}),root=node({getPluginData:k=>k==='figtoblox_override'?'image':'',children:[child]});
+ const result=(await exporter(root)()).blueprint;assert.ok(result.warnings.some(w=>w.code==='FLATTENED_CONTROLS'&&w.severity==='error'));assert.equal(result.root.attributes.FTB_ExportDecision,'artwork');
+ const text=node({name:'Title_image',type:'TEXT',characters:'Live',fontName:{family:'Inter',style:'Regular'},fontSize:18,getPluginData:k=>k==='figtoblox_override'?'textlabel':''});
+ const n=(await exporter(text)()).blueprint.root;assert.equal(n.className,'TextLabel');assert.equal(n.attributes.FTB_SourceOverride,'textlabel');assert.equal(n.attributes.FTB_ExportDecision,'native');
+});

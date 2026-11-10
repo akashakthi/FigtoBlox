@@ -15,7 +15,10 @@ const fidelity = fs.readFileSync(path.join(__dirname, "src", "fidelity.js"), "ut
 fs.writeFileSync(distFile, core + "\n" + exportPolicy + "\n" + fidelity + "\n" + fs.readFileSync(srcFile, "utf8"));
 let html = fs.readFileSync(path.join(__dirname, "ui.html"), "utf8");
 html = html.replace("<!-- FTB_MOTION_CORE -->", "<script>\n" + core + "\n</script>");
+html = html.replace('<!-- FTB_REVIEW_CORE -->','<script>\n'+fs.readFileSync(path.join(sharedDir,'review-core.cjs'),'utf8')+'\n</script>');
+html = html.replace('<!-- FTB_IMAGE_DIFF -->','<script>\n'+fs.readFileSync(path.join(sharedDir,'image-diff.cjs'),'utf8')+'\n</script>');
 html = html.replace("<!-- FTB_MOTION_PREVIEW -->", "<script>\n" + fs.readFileSync(path.join(__dirname, "src", "motion-preview.js"), "utf8") + "\n</script>");
 html = html.replace("</body>", "<script>" + fs.readFileSync(path.join(__dirname,"src","polish-ui.js"),"utf8") + "</script></body>");
+html = html.replace('</body>','<script>'+fs.readFileSync(path.join(__dirname,'src','review-ui.js'),'utf8')+'</script></body>');
 fs.writeFileSync(path.join(distDir, "ui.html"), html);
 console.log("[FigtoBlox Figma Plugin] Built dist/code.js successfully.");

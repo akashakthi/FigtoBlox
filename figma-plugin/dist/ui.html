@@ -35,6 +35,7 @@
     }
     .header {
       gap: 8px;
+      flex-wrap: wrap;
       padding: 12px 14px;
       background: var(--surface);
       border-bottom: 1px solid var(--stroke);
@@ -82,6 +83,8 @@
     .sizing-toggle input:focus-visible + span { outline:2px solid var(--lilac); outline-offset:-2px; }
     .motion-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
     .motion-grid label, .motion-field { display:flex; flex-direction:column; gap:4px; color:var(--dim); font-size:10px; }
+    .motion-grid select, .motion-grid input:not([type="checkbox"]), .motion-field select, .motion-field input:not([type="range"]), #layoutPolicy, #importPolicy { min-width:0;max-width:100%;padding:6px;background:var(--field);color:var(--text);border:1px solid var(--stroke);border-radius:5px; }
+    .motion-field { margin:8px 0; }
     .motion-controls { display:flex; gap:5px; flex-wrap:wrap; margin:8px 0; }
     .motion-controls button { padding:5px 8px; font-size:10px; }
     #motionViewport { position:relative; overflow:hidden; min-height:150px; background:#10141d; border:1px solid var(--stroke); border-radius:6px; }
@@ -307,10 +310,12 @@
     </div>
     <div class="badge" id="bridgeBadge" title="Status koneksi ke http://localhost:8790">
       <span class="dot" id="bridgeDot"></span>
-      <span id="bridgeText">Checking localhost:8790…</span>
+      <span id="bridgeText" role="status" aria-live="polite">Memuat pengaturan…</span>
     </div>
     <button id="bridgeToggle" class="bridge-switch" role="switch" aria-label="Koneksi Bridge" aria-checked="false" disabled title="ON/OFF koneksi bridge untuk file ini. Server lokal tetap berjalan di background.">Bridge OFF</button>
+    <button id="bridgeReconnect" class="bridge-switch" title="Coba sambungkan dan simpan pengaturan lagi" disabled>Reconnect</button>
   </div>
+  <div id="bridgeSettingStatus" role="status" style="padding:4px 12px;color:var(--dim);font-size:10px;"></div>
 
   <div class="summary-bar">
     <div class="sel-row">
@@ -346,10 +351,17 @@
     <div class="tab active" data-tab="tree">Structure Tree</div>
     <div class="tab" data-tab="diag">Diagnostics & Tags</div>
     <div class="tab" data-tab="motion">Motion</div>
+    <div class="tab" data-tab="review">Review</div>
     <div class="tab" data-tab="settings">Open Cloud & Studio</div>
   </div>
 
   <div class="content">
+    <div class="pane" id="pane-review">
+      <div class="card"><div class="card-title">Export review</div><div id="reviewSummary">Pilih frame untuk review.</div><div id="reviewDecisions"></div></div>
+      <div class="card"><div class="card-title">Responsive preflight</div><p style="font-size:10px;color:var(--dim);">Estimasi geometri untuk desktop, landscape dan portrait. Tetap tes teks panjang, angka berubah, daftar bertambah dan input di Play.</p><div id="responsiveList"></div></div>
+      <div class="card"><div class="card-title">Changes since last send</div><button id="refreshReview">Review changes</button><div id="changeSummary">Hubungkan Bridge untuk membandingkan ekspor terakhir.</div><div id="changeList"></div><p style="font-size:10px;color:var(--dim);">Perbandingan sumber ekspor. Edit manual di Studio dan perubahan piksel artwork tidak diperiksa. Update dapat menimpa properti managed.</p></div>
+      <div class="card"><div class="card-title">Compare real captures</div><p style="font-size:10px;color:var(--dim);">Pilih PNG Figma dan PNG Roblox dengan viewport/crop yang sama. Tidak ada resize otomatis atau upload.</p><label class="motion-field">Figma PNG<input id="compareFigma" type="file" accept="image/png" /></label><label class="motion-field">Roblox PNG<input id="compareRoblox" type="file" accept="image/png" /></label><label class="motion-field">Channel tolerance (0–255)<input id="compareThreshold" type="number" min="0" max="255" value="16" /></label><button id="compareCaptures">Compare captures</button><div id="compareResult" role="status"></div><canvas id="compareHeatmap" style="max-width:100%;height:auto;"></canvas></div>
+    </div>
     <div class="pane" id="pane-motion">
       <div class="card">
         <div class="card-title">Motion preview</div>
@@ -371,13 +383,16 @@
           <label>Trigger<select id="motionTrigger"><option value="hover">Hover</option><option value="press">Press</option><option value="show">Show</option><option value="hide">Hide</option><option value="idle">Idle</option></select></label>
           <label>Duration (ms)<input id="motionDuration" type="number" min="20" max="60000" value="150" /></label>
           <label>Delay (ms)<input id="motionDelay" type="number" min="0" max="60000" value="0" /></label>
-          <label>Easing<select id="motionEase"><option>Linear</option><option selected>Quad</option><option>Sine</option></select></label>
+          <label>Easing<select id="motionEase"><option>Linear</option><option selected>Quad</option><option>Sine</option><option>Cubic</option><option>Back</option><option>Spring</option></select></label>
           <label>Direction<select id="motionDirection"><option>In</option><option selected>Out</option><option>InOut</option></select></label>
           <label>Repeat (-1 = loop)<input id="motionRepeat" type="number" min="-1" max="100" value="0" /></label>
           <label>Reverse<input id="motionReverse" type="checkbox" /></label>
         </div>
         <div id="motionParameters" class="motion-grid" style="margin-top:8px;"></div>
         <div class="motion-controls"><button id="motionApply" style="background:var(--accent);">Apply preset</button><button id="motionRemove">Remove preset</button><button id="motionClear">Clear target motions</button></div>
+        <label class="motion-field">Recipe<select id="motionRecipe"><option value="responsiveButton">Responsive button · spring + tilt</option><option value="panelPop">Panel · spring pop</option><option value="cascade">Children · staggered reveal</option></select></label>
+        <div class="motion-controls"><button id="motionRecipePreview">Preview recipe</button><button id="motionRecipeApply">Apply recipe</button></div>
+        <p style="font-size:10px;color:var(--dim);">Preview tidak menyimpan. Apply mengganti motion sejenis pada target; cascade memakai child langsung (maks. 32).</p>
       </div>
       <div class="card">
         <div class="card-title">Resource artwork</div>
@@ -470,6 +485,9 @@
   <script>
 const FTB_MOTION_PRESETS = {
   "buttonScale": {"label":"Button hover / press","trigger":"hover","durationMs":150,"parameters":{"scaleTo":1.06,"pressScale":0.94}},
+  "buttonTilt": {"label":"Button hover tilt","trigger":"hover","durationMs":180,"easing":{"style":"Spring","direction":"Out"},"parameters":{"degrees":-3,"pressDegrees":0}},
+  "pop": {"label":"Spring pop + fade","trigger":"show","durationMs":360,"easing":{"style":"Spring","direction":"Out"},"parameters":{"scaleFrom":0.82}},
+  "pulse": {"label":"Gentle breathing scale","trigger":"idle","durationMs":2400,"repeatCount":-1,"parameters":{"amplitude":0.025}},
   "modal": {"label":"Modal pop + fade","trigger":"show","durationMs":280,"parameters":{"scaleFrom":0.88}},
   "slide": {"label":"Slide + fade","trigger":"show","durationMs":300,"parameters":{"x":0,"y":40,"unit":"designPx"}},
   "float": {"label":"Float","trigger":"idle","durationMs":2200,"repeatCount":-1,"parameters":{"x":0,"y":8,"unit":"designPx"}},
@@ -497,26 +515,27 @@ var FigtoBloxMotion = (() => {
       preset: input.preset, trigger: input.trigger || preset.trigger,
       durationMs: input.durationMs ?? preset.durationMs, delayMs: input.delayMs ?? 0,
       repeatCount: input.repeatCount ?? preset.repeatCount ?? 0, reverses: input.reverses ?? false,
-      easing: {style: input.easing?.style || (preset.trigger === "idle" ? "Linear" : "Quad"), direction: input.easing?.direction || "Out"},
+      easing: {style: input.easing?.style || preset.easing?.style || (preset.trigger === "idle" ? "Linear" : "Quad"), direction: input.easing?.direction || preset.easing?.direction || "Out"},
       parameters: {...preset.parameters, ...input.parameters},
     };
     if (!out.targetNodeId) throw new Error("Motion targetNodeId is required");
     if (!["hover", "press", "show", "hide", "idle"].includes(out.trigger)) throw new Error("Unsupported motion trigger");
-    if (input.preset === "buttonScale" && !["hover", "press"].includes(out.trigger)) throw new Error("Button motion needs hover or press trigger");
-    if (["float", "spin", "shine", "drift", "flow", "beam"].includes(out.preset) && out.trigger !== "idle") throw new Error("Loop preset needs idle trigger");
-    if (["modal", "slide"].includes(out.preset) && !["show", "hide"].includes(out.trigger)) throw new Error("Visibility motion needs show or hide trigger");
-    if (["modal", "slide", "buttonScale"].includes(out.preset) && (out.repeatCount !== 0 || out.reverses)) throw new Error("State transitions cannot repeat or reverse");
+    if (["buttonScale","buttonTilt"].includes(input.preset) && !["hover", "press"].includes(out.trigger)) throw new Error("Button motion needs hover or press trigger");
+    if (["float", "spin", "shine", "drift", "flow", "beam","pulse"].includes(out.preset) && out.trigger !== "idle") throw new Error("Loop preset needs idle trigger");
+    if (["modal", "slide","pop"].includes(out.preset) && !["show", "hide"].includes(out.trigger)) throw new Error("Visibility motion needs show or hide trigger");
+    if (["modal", "slide", "pop","buttonScale","buttonTilt"].includes(out.preset) && (out.repeatCount !== 0 || out.reverses)) throw new Error("State transitions cannot repeat or reverse");
     finite(out.durationMs, "durationMs", 20, 60000); finite(out.delayMs, "delayMs", 0, 60000);
     finite(out.repeatCount, "repeatCount", -1, 100); if (!Number.isInteger(out.repeatCount)) throw new Error("repeatCount must be an integer");
     if (typeof out.reverses !== "boolean") throw new Error("reverses must be boolean");
-    if (!["Linear", "Quad", "Sine"].includes(out.easing.style) || !["In", "Out", "InOut"].includes(out.easing.direction)) throw new Error("Unsupported easing");
-    const ranges = {scaleTo:[0.5,2],pressScale:[0.5,1.5],scaleFrom:[0.05,2],x:[-4096,4096],y:[-4096,4096],degrees:[-3600,3600],opacity:[0,1],width:[0.01,1],count:[1,8]};
+    if (!["Linear", "Quad", "Sine","Cubic","Back","Spring"].includes(out.easing.style) || !["In", "Out", "InOut"].includes(out.easing.direction)) throw new Error("Unsupported easing");
+    const ranges = {scaleTo:[0.5,2],pressScale:[0.5,1.5],scaleFrom:[0.05,2],x:[-4096,4096],y:[-4096,4096],degrees:[-3600,3600],pressDegrees:[-30,30],amplitude:[0,0.15],opacity:[0,1],width:[0.01,1],count:[1,8]};
     for (const [key, value] of Object.entries(out.parameters)) {
       if (!(key in preset.parameters)) throw new Error("Parameter does not belong to preset: " + key);
       if (key === "unit") { if (!["designPx", "parentFraction"].includes(value)) throw new Error("Unknown translation unit"); }
       else { if (!ranges[key]) throw new Error("Unknown motion parameter: " + key); finite(value, key, ...ranges[key]); }
     }
     if (out.parameters.count !== undefined && !Number.isInteger(out.parameters.count)) throw new Error("Beam count must be an integer");
+    if(out.preset==='buttonTilt')finite(out.parameters.degrees,'buttonTilt degrees',-30,30);
     if (out.parameters.unit === "parentFraction" && (Math.abs(out.parameters.x || 0) > 4 || Math.abs(out.parameters.y || 0) > 4)) throw new Error("Parent fraction must be -4..4");
     return out;
   }
@@ -524,7 +543,7 @@ var FigtoBloxMotion = (() => {
     if (!Array.isArray(list) || list.length > 8) throw new Error("Each node supports at most 8 motions");
     const result = list.map(m => normalize(m, nodeId));
     const seen = new Set();
-    const channels = {buttonScale:"scale",modal:"visibility",slide:"visibility",float:"position",spin:"rotation",shine:"overlay",drift:"position",flow:"gradient",beam:"overlay"};
+    const channels = {buttonScale:"interactionScale",buttonTilt:"rotation",pulse:"idleScale",pop:"visibility",modal:"visibility",slide:"visibility",float:"position",spin:"rotation",shine:"overlay",drift:"position",flow:"gradient",beam:"overlay"};
     for (const m of result) {
       const key = channels[m.preset];
       if (seen.has(key)) throw new Error("Conflicting motion channel: " + key);
@@ -534,7 +553,8 @@ var FigtoBloxMotion = (() => {
   }
   function ease(t, style = "Quad", direction = "Out") {
     t = clamp(t, 0, 1);
-    const f = x => style === "Linear" ? x : style === "Sine" ? 1 - Math.cos(x * Math.PI / 2) : x * x;
+    const springOut = x => (1-Math.exp(-7*x)*Math.cos(11*x))/(1-Math.exp(-7)*Math.cos(11));
+    const f = x => style === "Linear" ? x : style === "Sine" ? 1 - Math.cos(x * Math.PI / 2) : style === "Cubic" ? x*x*x : style === "Back" ? x*x*((1.70158+1)*x-1.70158) : style === "Spring" ? 1-springOut(1-x) : x * x;
     return direction === "In" ? f(t) : direction === "Out" ? 1 - f(1 - t) : t < 0.5 ? f(t * 2) / 2 : 1 - f((1 - t) * 2) / 2;
   }
   function timing(m, elapsedMs) {
@@ -548,14 +568,40 @@ var FigtoBloxMotion = (() => {
     const time = timing(m, elapsedMs), t = time.value, p = m.parameters;
     const out = {scale:1, x:0, y:0, rotation:0, alpha:1, phase:time.phase, done:time.done};
     if (m.preset === "buttonScale") out.scale = state === "rest" ? 1 : state === "press" ? p.pressScale : p.scaleTo;
-    else if (m.preset === "modal") { out.scale = p.scaleFrom + (1-p.scaleFrom)*t; out.alpha = t; }
-    else if (m.preset === "slide") { out.x=(p.x||0)*(1-t); out.y=(p.y||0)*(1-t); out.alpha=t; }
+    else if (isVisibility(m)) Object.assign(out,visibility(m,t),{phase:time.phase});
+    else if (m.preset === "buttonTilt") out.rotation = state === "rest" ? 0 : state === "press" ? p.pressDegrees : p.degrees;
+    else if (m.preset === "pulse") out.scale=1+p.amplitude*(1-Math.cos(time.phase*Math.PI*2))/2;
     else if (m.preset === "float") { out.x=(p.x||0)*Math.sin(time.phase*Math.PI*2); out.y=(p.y||0)*Math.sin(time.phase*Math.PI*2); }
     else if (m.preset === "spin" || m.preset === "flow") out.rotation=p.degrees*time.phase;
     else if (m.preset === "drift") { out.x=(p.x||0)*time.phase; out.y=(p.y||0)*time.phase; }
     return out;
   }
-  return {version:1, presets, normalize, validateList, ease, timing, evaluate};
+  const isVisibility = m => ['modal','slide','pop'].includes(m.preset);
+  function visibility(m, progress) {
+    return {scale:m.preset==='slide'?1:Math.max(.01,m.parameters.scaleFrom+(1-m.parameters.scaleFrom)*progress),x:m.preset==='slide'?(m.parameters.x||0)*(1-progress):0,y:m.preset==='slide'?(m.parameters.y||0)*(1-progress):0,rotation:0,alpha:clamp(progress,0,1),phase:progress};
+  }
+  function recipe(name, target, saved=[]) {
+    const id=target.attributes?.FigmaNodeId;
+    if(!id)throw Error('Choose a Figma layer');
+    let additions=[];
+    if(name==='responsiveButton') {
+      if(!['TextButton','ImageButton'].includes(target.className))throw Error('Pilih layer Button untuk recipe ini.');
+      additions=[normalize({preset:'buttonScale',durationMs:180,easing:{style:'Spring',direction:'Out'},parameters:{scaleTo:1.04,pressScale:.96}},id),normalize({preset:'buttonTilt'},id)];
+    } else if(name==='panelPop') additions=[normalize({preset:'pop'},id)];
+    else if(name==='cascade') {
+      const sourceLayer=n=>!n.attributes?.FigmaNodeId?.includes('::')?n:(n.children||[]).map(sourceLayer).find(Boolean);
+      const children=(target.children||[]).filter(n=>n.properties?.Visible!==false).map(sourceLayer).filter(n=>n?.properties?.Visible!==false&&n?.attributes?.FigmaNodeId);
+      if(!children.length)throw Error('Target perlu child layer native yang terlihat.');
+      if(children.length>32)throw Error('Cascade dibatasi 32 child. Pilih container lebih kecil.');
+      additions=children.map((n,i)=>normalize({preset:'pop',delayMs:i*65,durationMs:320,parameters:{scaleFrom:.9}},n.attributes.FigmaNodeId));
+    } else throw Error('Unknown motion recipe');
+    const replaced=new Set(additions.map(m=>m.targetNodeId));
+    const result=saved.filter(m=>!replaced.has(m.targetNodeId)||(name==='responsiveButton'?!['buttonScale','buttonTilt','spin'].includes(m.preset):!isVisibility(m))).concat(additions);
+    if(result.length>128)throw Error('Maksimal 128 motion per export.');
+    for(const targetId of new Set(result.map(m=>m.targetNodeId)))validateList(result.filter(m=>m.targetNodeId===targetId),targetId);
+    return result;
+  }
+  return {version:1, presets, normalize, validateList, ease, timing, evaluate, isVisibility, visibility, recipe};
 })();
 if (typeof module !== "undefined") module.exports = FigtoBloxMotion;
 
@@ -577,10 +623,109 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
 
 </script>
   <script>
+/* Read-only export review. Source diffs are not a merge with manual Studio edits. */
+var FigtoBloxReview = (() => {
+  const Layout = typeof FigtoBloxLayout !== 'undefined' ? FigtoBloxLayout : require('./layout-core.cjs');
+  function index(bp) {
+    const nodes=new Map();
+    function walk(n,parentId=null) {
+      if(!n||typeof n!=='object'||nodes.size>=10000)throw Error('Invalid or oversized blueprint');
+      const id=n.attributes?.FigmaNodeId;
+      if(!id||nodes.has(id))throw Error('Review needs unique FigmaNodeId values');
+      const {children,...own}=n;
+      // A preview has image placeholders; the stored export has mapped Roblox IDs.
+      // Neither contains a comparable render hash, so do not report mapping as design edits.
+      if(n.attributes?.FTB_ExportDecision==='artwork'&&own.properties?.Image)own.properties={...own.properties,Image:'@artwork-render-not-compared'};
+      nodes.set(id,{...own,parentId,childIds:(children||[]).map(c=>c.attributes?.FigmaNodeId)});
+      for(const child of children||[])walk(child,id);
+    }
+    walk(bp.root);return nodes;
+  }
+  function stable(value) {
+    if(Array.isArray(value))return '['+value.map(stable).join(',')+']';
+    if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+stable(value[k])).join(',')+'}';
+    return JSON.stringify(value);
+  }
+  function diff(before, after) {
+    const next=index(after),previous=before?index(before):new Map(),added=[],removed=[],changed=[];
+    for(const [id,n]of next){const old=previous.get(id);if(!old)added.push({id,name:n.name});else {
+      const fields=['name','className','parentId','childIds','properties','attributes','modifiers'].filter(k=>stable(old[k])!==stable(n[k]));
+      if(fields.length)changed.push({id,name:n.name,fields});
+    }}
+    for(const [id,n]of previous)if(!next.has(id))removed.push({id,name:n.name});
+    const settings=['sizingMode','layoutPolicy','canvas','screen','place','motions'].filter(k=>stable(before?.[k])!==stable(after[k]));
+    return {added,removed,changed,settings,baseline:before?'last-sent':'none',manualStudioEdits:'not-inspected'};
+  }
+  function appearance(bp) {
+    const nodes=index(bp);let native=0,artwork=0;const decisions=[];
+    for(const [id,n]of nodes){
+      if(n.properties?.Image)artwork++;else native++;
+      if(n.attributes?.FTB_ExportDecision)decisions.push({id,name:n.name,decision:n.attributes.FTB_ExportDecision,override:n.attributes.FTB_SourceOverride||'auto'});
+    }
+    return {native,artwork,decisions,warnings:bp.warnings||[]};
+  }
+  function responsive(bp, viewports=[[1920,1080],[844,390],[390,844]]) {
+    index(bp);const issues=[],estimates=[];
+    for(const [w,h]of viewports) {
+      if(![w,h].every(v=>Number.isFinite(v)&&v>0&&v<=16384))throw Error('Invalid review viewport');
+      const ref=bp.screen||bp.canvas,fluid=bp.sizingMode!=='offset'&&bp.layoutPolicy==='constraints';
+      let k=bp.sizingMode==='offset'||fluid?1:Math.min(w/ref.w,h/ref.h);
+      if(bp.layoutPolicy==='design')k=Math.min(1,k);
+      const rw=fluid?w*bp.canvas.w/ref.w:bp.canvas.w*k,rh=fluid?h*bp.canvas.h/ref.h:bp.canvas.h*k;
+      estimates.push({viewport:[w,h],scale:k,rootSize:[rw,rh]});
+      const add=(n,code,detail)=>{if(issues.length<300)issues.push({nodeId:n.attributes?.FigmaNodeId,name:n.name,viewport:[w,h],code,detail});};
+      if(rw>w+1||rh>h+1)add(bp.root,'ROOT_OVERFLOW','Root exceeds the viewport; use Scale/Fit or review anchors.');
+      function walk(n,pw,ph,renderW,renderH,root=false) {
+        const p=n.properties||{};if(p.Visible===false)return;
+        if(n.attributes?.FigmaNodeId?.includes('::')){for(const c of n.children||[])walk(c,pw,ph,renderW,renderH);return;}
+        let nw=root?rw:(p.Size?.w||0)*k,nh=root?rh:(p.Size?.h||0)*k;
+        if(fluid&&!root){const anchor=p.AnchorPoint||[0,0],size=p.Size||{w:0,h:0},pos=p.Position||{x:0,y:0};nw=Layout.resolve(Layout.axis(pos.x,size.w,pw,anchor[0],p.Constraints?.x||'MIN'),renderW).size;nh=Layout.resolve(Layout.axis(pos.y,size.h,ph,anchor[1],p.Constraints?.y||'MIN'),renderH).size;}
+        if(['TextButton','ImageButton','TextBox'].includes(n.className)&&(nw<32||nh<32))add(n,'SMALL_CONTROL','Estimated control is below 32 px on one axis. Review touch hit area in Play.');
+        if(p.Text&&Number(p.TextSize)*k<12)add(n,'SMALL_TEXT','Estimated text is below 12 px. Review typography on this viewport.');
+        if((p.Constraints?.x==='STRETCH'||p.Constraints?.y==='STRETCH')&&(nw<=0||nh<=0))add(n,'COLLAPSED_CONSTRAINT','Stretch margins leave no content space.');
+        for(const child of n.children||[])walk(child,p.Size?.w||pw,p.Size?.h||ph,nw,nh);
+      }
+      walk(bp.root,bp.canvas.w,bp.canvas.h,rw,rh,true);
+    }
+    return {kind:'geometry-estimate',estimates,issues,limits:'No text measurement, native layout reflow or Studio rendering. Test long text, changing counters, added rows and real input in Play.'};
+  }
+  return {index,diff,appearance,responsive};
+})();
+if(typeof module!=='undefined')module.exports=FigtoBloxReview;
+
+</script>
+  <script>
+/* Pixel diagnostics; transparent RGB is composited before comparing. No resizing. */
+var FigtoBloxImageDiff = (() => {
+  function compare(a,b,threshold=16) {
+    if(!Number.isFinite(threshold)||threshold<0||threshold>255)throw Error('Tolerance must be 0–255');
+    if(a.width!==b.width||a.height!==b.height)throw Error(`Capture sizes differ: ${a.width}×${a.height} vs ${b.width}×${b.height}. Capture the same viewport/crop; images were not resized.`);
+    const count=a.width*a.height;
+    if(!Number.isInteger(count)||count<=0||count>16000000||a.data.length!==count*4||b.data.length!==count*4)throw Error('Invalid capture or image exceeds 16 megapixels');
+    const heatmap=new Uint8Array(count*4);let changed=0,total=0,maxDelta=0;
+    for(let i=0;i<count*4;i+=4){
+      let delta=0;
+      for(let c=0;c<3;c++){
+        const x=a.data[i+c]*a.data[i+3]/255+24*(1-a.data[i+3]/255),y=b.data[i+c]*b.data[i+3]/255+24*(1-b.data[i+3]/255);
+        const d=Math.abs(x-y);total+=d;delta=Math.max(delta,d);
+      }
+      maxDelta=Math.max(maxDelta,delta);
+      if(delta>threshold){changed++;heatmap.set([255,45,145,255],i);}
+      else{const gray=Math.round((a.data[i]+a.data[i+1]+a.data[i+2])/3*.25);heatmap.set([gray,gray,gray,255],i);}
+    }
+    return {width:a.width,height:a.height,threshold,changedPixels:changed,totalPixels:count,changedPercent:changed/count*100,meanAbsoluteError:total/(count*3),maxDelta,heatmap};
+  }
+  return {compare};
+})();
+if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
+
+</script>
+  <script>
     const BRIDGE_URL = "http://localhost:8790";
     let currentBlueprint = null;
     let bridgeOnline = false;
-    let bridgeEnabled=null, bridgeGeneration=0, bridgePollController=null, bridgeRegistration=Promise.resolve();
+    let bridgeEnabled=null, bridgeGeneration=0, bridgePollController=null, bridgeConnectionController=null, bridgeRegistration=Promise.resolve({ok:true});
+    let bridgeSettingRequest=0;
     let documentContext=null, bridgePolling=false;
     let lastExecutedReqId = null;
 
@@ -617,28 +762,33 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
       statusLine.textContent = text;
     }
     function requireBridgeConnection(){
-      if(bridgeEnabled===true)return true;
-      setStatus('Bridge OFF. Klik Bridge ON untuk terhubung; Copy JSON tetap bisa dipakai.','var(--warn)');return false;
+      if(bridgeEnabled===true&&bridgeOnline)return true;
+      setStatus(bridgeEnabled===true?'Bridge belum terhubung. Klik Reconnect; Copy JSON tetap bisa dipakai.':'Bridge OFF. Klik Bridge ON untuk terhubung; Copy JSON tetap bisa dipakai.','var(--warn)');return false;
     }
     function syncBridgeControls(){
-      for(const id of ['btnSendLive','btnSaveConfig','btnPullStudio','btnRestyleHud','btnExportZip']){const button=document.getElementById(id);if(button)button.disabled=bridgeEnabled!==true;}
+      for(const id of ['btnSendLive','btnSaveConfig','btnPullStudio','btnRestyleHud','btnExportZip']){const button=document.getElementById(id);if(button)button.disabled=bridgeEnabled!==true||!bridgeOnline;}
+      document.getElementById('bridgeReconnect').disabled=bridgeEnabled!==true;
     }
     function setBridgeEnabled(enabled,persist=true){
       bridgeEnabled=enabled;bridgeOnline=false;const revision=++bridgeGeneration;
       bridgePollController?.abort();
+      bridgeConnectionController?.abort();
       const toggle=document.getElementById('bridgeToggle');toggle.disabled=false;toggle.setAttribute('aria-checked',String(enabled));toggle.textContent=enabled?'Bridge ON':'Bridge OFF';
       bridgeDot.className='dot';bridgeText.textContent=enabled?'Menyambungkan…':'Koneksi dimatikan';syncBridgeControls();
-      if(persist)parent.postMessage({pluginMessage:{type:'SET_BRIDGE_ENABLED',enabled}},'*');
+      if(persist){document.getElementById('bridgeSettingStatus').textContent='Menyimpan pengaturan…';parent.postMessage({pluginMessage:{type:'SET_BRIDGE_ENABLED',enabled,requestId:++bridgeSettingRequest}},'*');}
       if(documentContext){
         const registrationController=new AbortController(),registrationTimeout=setTimeout(()=>registrationController.abort(),2500);
+        bridgeConnectionController=registrationController;
         bridgeRegistration=fetch(`${BRIDGE_URL}/api/figma/connection`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...documentContext,enabled,revision}),signal:registrationController.signal}).then(response=>{
           // Older bridges still obey the local polling/dispatch toggle.
-          if(!response.ok&&response.status!==404)throw Error('Bridge connection update failed');
-        }).catch(()=>{}).finally(()=>clearTimeout(registrationTimeout));
+          if(!response.ok&&response.status!==404)throw Error('Registrasi file gagal (HTTP '+response.status+')');
+          return {ok:true};
+        }).catch(error=>({ok:false,error:error.name==='AbortError'?'Registrasi file timeout':error.message})).finally(()=>clearTimeout(registrationTimeout));
       }
       if(enabled)checkBridgeStatus();else setStatus('Bridge OFF untuk file ini. Preview, Motion dan Copy JSON tetap tersedia.');
     }
     document.getElementById('bridgeToggle').addEventListener('click',()=>setBridgeEnabled(!bridgeEnabled));
+    document.getElementById('bridgeReconnect').addEventListener('click',()=>setBridgeEnabled(true));
 
     // Tab switching
     document.querySelectorAll(".tab").forEach((tab) => {
@@ -660,16 +810,14 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
       const generation=bridgeGeneration,controller=new AbortController();bridgePollController=controller;
       const timeout=setTimeout(()=>controller.abort(),5000);
       try {
-        await bridgeRegistration;if(generation!==bridgeGeneration||!bridgeEnabled)return;
+        const registration=await bridgeRegistration;if(generation!==bridgeGeneration||!bridgeEnabled)return;
+        if(!registration.ok)throw Error(registration.error);
         const res = await fetch(`${BRIDGE_URL}/api/status`,{signal:controller.signal});
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
-        bridgeOnline = true;
-        bridgeDot.className = "dot ok";
         const studioText = data.activeStudioCount > 0 ? `Studio Live (${data.activeStudioCount})` : "Bridge Ready";
         const cloudText = data.openCloudConfigured ? "☁️ Auto-IMG" : "📁 Local-IMG";
-        bridgeText.textContent = `${studioText} · ${cloudText}`;
 
         if (data.creatorId && !document.getElementById("cfgCreatorId").value) {
           document.getElementById("cfgCreatorId").value = data.creatorId;
@@ -683,9 +831,11 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
         if(documentContext){
           const poll=await fetch(`${BRIDGE_URL}/api/figma/poll`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(documentContext),signal:controller.signal});
           if(!poll.ok)throw Error('Document registration failed');
-          data.pendingFigmaExec=(await poll.json()).pendingFigmaExec;
+          const result=await poll.json();if(result.ok===false)throw Error(result.error||'Registrasi file ditolak');
+          data.pendingFigmaExec=result.pendingFigmaExec;
         }
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
+        bridgeOnline=true;bridgeDot.className='dot ok';bridgeText.textContent=`${studioText} · ${cloudText}`;bridgeText.title=bridgeText.textContent;syncBridgeControls();
         if (data.pendingFigmaExec && data.pendingFigmaExec.reqId && data.pendingFigmaExec.reqId !== lastExecutedReqId) {
           lastExecutedReqId = data.pendingFigmaExec.reqId;
           setStatus("🎨 Menerapkan perubahan desain langsung di kanvas Figma…", "var(--lilac)");
@@ -704,11 +854,13 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
             "*"
           );
         }
-      } catch {
+      } catch(error) {
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
         bridgeOnline = false;
         bridgeDot.className = "dot warn";
-        bridgeText.textContent = "Bridge Offline (Mode JSON Manual)";
+        bridgeText.textContent = 'Bridge Offline · '+(error.name==='AbortError'?'Koneksi timeout':error.message);
+        bridgeText.title=bridgeText.textContent;
+        syncBridgeControls();
       } finally {clearTimeout(timeout);bridgePolling=false;if(bridgePollController===controller)bridgePollController=null;if(generation!==bridgeGeneration&&bridgeEnabled)checkBridgeStatus();}
     }
     checkBridgeStatus();
@@ -748,7 +900,7 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
         left.appendChild(nameSpan);
         row.appendChild(left);
 
-        if (nodeId) {
+        if (nodeId&&!node.attributes?.FigmaNodeId?.includes('::')) {
           const sel = document.createElement("select");
           sel.className = "override-sel";
           [
@@ -757,6 +909,7 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
             ["image", "Bake PNG"],
             ["scroll", "Scroll"],
             ["textbox", "TextBox"],
+            ["textlabel", "Editable text"],
             ["frame", "Frame"],
             ["canvas", "CanvasGroup"],
             ["viewport", "ViewportFrame"],
@@ -767,6 +920,8 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
             opt.textContent = label;
             sel.appendChild(opt);
           });
+          sel.value=node.attributes?.FTB_SourceOverride||'auto';
+          sel.title=node.attributes?.FTB_ExportDecision==='artwork'?'PNG artwork: tampilan terjaga; isi gambar tidak bisa diedit sebagai kontrol.':'Native: bisa diedit; font dan efek bisa berbeda dari Figma.';
           sel.addEventListener("change", () => {
             parent.postMessage(
               {
@@ -839,6 +994,7 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
         {
           pluginMessage: {
             type: "EXPORT_FOR_BRIDGE",
+            bridgeGeneration,
             layoutPolicy:document.getElementById('layoutPolicy').value,
             sizingMode: sizingMode(),
             mode: modeSelect.value,
@@ -928,10 +1084,15 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
       if(msg?.blueprint)msg.blueprint.importPolicy=document.getElementById('importPolicy')?.value||'merge';
       if (!msg) return;
 
-      if(msg.type==='BRIDGE_SETTINGS'){setBridgeEnabled(msg.enabled!==false,false);return;}
-      if(msg.type==='BRIDGE_SETTING_ERROR'){setStatus(msg.error,'var(--warn)');return;}
+      if(msg.type==='BRIDGE_SETTINGS'){setBridgeEnabled(msg.enabled!==false,false);if(msg.error)document.getElementById('bridgeSettingStatus').textContent=msg.error;return;}
+      if(msg.type==='BRIDGE_SETTING_SAVED'||msg.type==='BRIDGE_SETTING_ERROR'){
+        if(msg.requestId!==undefined&&msg.requestId!==bridgeSettingRequest)return;
+        document.getElementById('bridgeSettingStatus').textContent=msg.type==='BRIDGE_SETTING_SAVED'?'Pengaturan tersimpan untuk file ini.':msg.error;
+        if(msg.type==='BRIDGE_SETTING_ERROR')setStatus(msg.error,'var(--warn)');return;
+      }
 
-      if(msg.type==='DOCUMENT_CONTEXT'){documentContext={sessionId:msg.sessionId,documentKey:msg.documentKey,fileName:msg.fileName};checkBridgeStatus();return;}
+      if(msg.type==='DOCUMENT_CONTEXT'){const changed=documentContext?.sessionId!==msg.sessionId;documentContext={sessionId:msg.sessionId,documentKey:msg.documentKey,fileName:msg.fileName};if(changed&&bridgeEnabled!==null)setBridgeEnabled(bridgeEnabled,false);else checkBridgeStatus();return;}
+      if(msg.type==='EXPORT_SETTING_ERROR'){setStatus(msg.error,'var(--warn)');return;}
       if(msg.type==='BRIDGE_TICK'){checkBridgeStatus();return;}
       if (msg.type === "EXPORT_SETTINGS") {
         sizingInputs.forEach(input => { input.checked = input.value === msg.sizingMode; });
@@ -939,6 +1100,7 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
         showSizingHint();
       } else if (msg.type === "SELECTION_PREVIEW") {
         if (!msg.ok) {
+          currentBlueprint=null;renderDiagnostics([]);
           selTitle.textContent = "Belum ada Frame dipilih";
           statSize.textContent = "-";
           statNodes.textContent = "0";
@@ -965,11 +1127,13 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
         copyTextToClipboard(jsonStr);
         setStatus("✓ Blueprint JSON disalin ke Clipboard! Paste di tab JSON pada plugin Roblox Studio.", "var(--ok)");
       } else if (msg.type === "BRIDGE_PAYLOAD_READY") {
+        if(msg.bridgeGeneration!==undefined&&msg.bridgeGeneration!==bridgeGeneration)return;
         if(!requireBridgeConnection())return;
         if (!msg.ok) {
           setStatus(msg.error, "var(--err)");
           return;
         }
+        const exportGeneration=bridgeGeneration;
         try {
           const imgCount = Object.keys(msg.images || {}).length;
           setStatus(
@@ -989,13 +1153,15 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
             }),
           });
           const data = await res.json();
+          if(exportGeneration!==bridgeGeneration||!bridgeEnabled)return;
           if (!res.ok || !data.ok) {
             setStatus("Gagal kirim ke Local Bridge: " + (data.error || res.status), "var(--err)");
             return;
           }
           codeBox.style.display = "flex";
           exportCodeText.textContent = data.code;
-          liveRevText.textContent = `Rev #${data.rev} · Siap di Studio!`;
+          liveRevText.textContent = `Rev #${data.rev} · Menunggu Studio`;
+          window.FigtoBloxReviewUI?.trackTransfer(data);
           renderDiagnostics(data.blueprint?.warnings || []);
           setStatus(
             `✓ Terkirim! Kode: ${data.code} (Rev ${data.rev}). Jika Live Sync aktif di Studio, UI otomatis ter-update.`,
@@ -1073,7 +1239,7 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
     const defaults = M.presets[el('motionPreset').value];
     el('motionTrigger').value=m?.trigger || defaults.trigger; el('motionDuration').value=m?.durationMs || defaults.durationMs;
     el('motionDelay').value=m?.delayMs || 0; el('motionRepeat').value=m?.repeatCount ?? defaults.repeatCount ?? 0;
-    el('motionReverse').checked=m?.reverses || false; el('motionEase').value=m?.easing.style || (defaults.trigger === 'idle' ? 'Linear':'Quad');
+    el('motionReverse').checked=m?.reverses || false; el('motionEase').value=m?.easing.style || defaults.easing?.style || (defaults.trigger === 'idle' ? 'Linear':'Quad');
     el('motionDirection').value=m?.easing.direction || 'Out'; parameterFields(m?.parameters || defaults.parameters);
     el('motionList').textContent=matching.length ? 'Saved: ' + matching.map(m=>M.presets[m.preset].label).join(', ') : 'Belum ada motion tersimpan pada target ini.';
     filling = false; draft = saved; rebuildGroups(); paint(0);
@@ -1137,7 +1303,8 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
     groups.clear();
     for(const m of draft) {
       const node=nodes.get(m.targetNodeId); if(!node)continue;
-      const g={...node,motion:m,elapsed:0,fromScale:1,currentScale:1,state:'rest',hiding:el('motionEvent').value==='hide'};
+      const g={...node,motion:m,elapsed:0,fromScale:1,currentScale:1,fromTilt:0,currentTilt:0,progress:0,fromProgress:0,state:'rest',hiding:el('motionEvent').value==='hide'};
+      if(M.isVisibility(m)&&m.trigger==='hide'){g.progress=1;g.fromProgress=1;g.elapsed=m.delayMs+m.durationMs;}
       if(m.preset==='shine'||m.preset==='beam') {
         const overlay=document.createElement('div');overlay.dataset.motionOverlay='1'; Object.assign(overlay.style,{position:'absolute',inset:'0',overflow:'hidden',borderRadius:'inherit',pointerEvents:'none',zIndex:'2'});g.pieces=[];
         for(let i=0;i<(m.preset==='beam'?m.parameters.count:1);i++) {
@@ -1153,16 +1320,22 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
       if(!reduced)g.elapsed+=dt;const m=g.motion;
       const sampleTime=g.hiding?m.delayMs+Math.max(0,m.durationMs-Math.max(0,g.elapsed-m.delayMs)):g.elapsed;
       let sample=M.evaluate(m,sampleTime,g.state);
-      if(m.preset==='buttonScale') {
+      if(M.isVisibility(m)) {
+        g.progress=g.fromProgress+((g.hiding?0:1)-g.fromProgress)*M.ease((g.elapsed-m.delayMs)/m.durationMs,m.easing.style,m.easing.direction);
+        sample=M.visibility(m,g.progress);
+      } else if(m.preset==='buttonScale') {
         const goal=g.state==='press'?m.parameters.pressScale:g.state==='hover'?m.parameters.scaleTo:1;
         g.currentScale=g.fromScale+(goal-g.fromScale)*M.ease((g.elapsed-m.delayMs)/m.durationMs,m.easing.style,m.easing.direction); sample.scale=g.currentScale;
+      } else if(m.preset==='buttonTilt') {
+        const goal=g.state==='press'?m.parameters.pressDegrees:g.state==='hover'?m.parameters.degrees:0;
+        g.currentTilt=g.fromTilt+(goal-g.fromTilt)*M.ease((g.elapsed-m.delayMs)/m.durationMs,m.easing.style,m.easing.direction);sample.rotation=g.currentTilt;
       }
-      if(reduced)sample={scale:1,x:0,y:0,rotation:0,alpha:g.hiding?0:1,phase:0};
+      if(reduced){g.currentScale=1;g.currentTilt=0;g.progress=g.hiding?0:1;sample={scale:1,x:0,y:0,rotation:0,alpha:g.progress,phase:0};}
       const t=transforms.get(g.element)||{scale:1,x:0,y:0,rotation:g.baseRotation};
       const parentSize=g.element.parentElement;
       const dx=sample.x*(m.parameters.unit==='parentFraction'?parentSize.clientWidth:scale),dy=sample.y*(m.parameters.unit==='parentFraction'?parentSize.clientHeight:scale);
       if(m.preset!=='drift'){t.x+=dx;t.y+=dy;}if(m.preset!=='flow')t.rotation+=sample.rotation;t.scale*=sample.scale;transforms.set(g.element,t);
-      if(m.preset==='modal'||m.preset==='slide')alphas.set(g.element,(alphas.get(g.element)||1)*sample.alpha);
+      if(M.isVisibility(m))alphas.set(g.element,(alphas.get(g.element)||1)*sample.alpha);
       if(g.overlay){g.overlay.style.display=reduced?'none':'block';g.pieces.forEach((piece,i)=>{const phase=(sample.phase+i/g.pieces.length)%1;piece.style.left=`${m.preset==='beam'?(i+1)/(g.pieces.length+1)*100:(-m.parameters.width+phase*(1+m.parameters.width*2))*100}%`;piece.style.top=`${m.preset==='beam'?(1-phase*1.7)*100:-50}%`;});}
       if(m.preset==='drift') {if(reduced)Object.assign(g.element.style,g.baseImage);else{g.element.style.backgroundRepeat='repeat';g.element.style.backgroundSize=`${Math.max(64,Math.abs(m.parameters.x||0))*scale}px ${Math.max(64,Math.abs(m.parameters.y||0))*scale}px`;g.element.style.backgroundPosition=`${dx}px ${dy}px`;}}
       if(m.preset==='flow') {
@@ -1177,9 +1350,16 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
     if(!playing)return;const dt=previous?Math.min(now-previous,100):0;previous=now;elapsed+=dt;paint(dt);el('motionScrub').value=String(elapsed%6000);raf=requestAnimationFrame(frame);
   }
   function pause(){playing=false;if(raf!==null)cancelAnimationFrame(raf);raf=null;previous=0;}
-  function trigger(state,nodeId) {for(const g of groups.values())if(!nodeId||g.motion.targetNodeId===nodeId){g.fromScale=g.currentScale;g.state=state;g.hiding=state==='hide';g.elapsed=0;}if(!playing){playing=true;raf=requestAnimationFrame(frame);}}
+  function trigger(state,nodeId) {
+    for(const g of groups.values())if(!nodeId||g.motion.targetNodeId===nodeId){
+      const visibility=M.isVisibility(g.motion),button=['buttonScale','buttonTilt'].includes(g.motion.preset);
+      if(visibility&&!['show','hide'].includes(state)||button&&!['hover','press','rest'].includes(state)||!visibility&&!button&&['hover','press','rest'].includes(state))continue;
+      g.fromScale=g.currentScale;g.fromTilt=g.currentTilt;g.fromProgress=g.progress;g.state=state;g.hiding=state==='hide';g.elapsed=0;
+    }
+    if(!playing){playing=true;raf=requestAnimationFrame(frame);}
+  }
   function sceneMessage(payload) {
-    if(!payload.ok||!payload.blueprint){pause();return;}
+    if(!payload.ok||!payload.blueprint){pause();scene=null;saved=[];draft=[];nodes.clear();groups.clear();el('motionScene').replaceChildren();el('motionTarget').replaceChildren();notice(payload.error||'Pilih frame untuk preview.',true);return;}
     if(scene?.blueprint.root.attributes?.FigmaNodeId!==payload.blueprint.root.attributes?.FigmaNodeId)imageCache={};
     scene=payload;Object.assign(imageCache,payload.images||{});saved=payload.blueprint.motions||[];draft=saved;
     const current=targetId();el('motionTarget').replaceChildren();
@@ -1192,9 +1372,14 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
   for(const id of ['motionTrigger','motionDuration','motionDelay','motionRepeat','motionReverse','motionEase','motionDirection'])el(id).addEventListener('change',updateDraft);
   el('motionResolution').addEventListener('change',renderScene);el('motionReduced').addEventListener('change',()=>paint(0));
   el('motionPlay').addEventListener('click',()=>trigger(el('motionEvent').value));el('motionPause').addEventListener('click',pause);
-  el('motionReset').addEventListener('click',()=>{pause();elapsed=0;for(const g of groups.values()){g.elapsed=0;g.state='rest';g.currentScale=1;g.fromScale=1;g.hiding=false;}el('motionScrub').value='0';for(const node of nodes.values()){node.element.style.transform=`rotate(${node.baseRotation}deg)`;node.element.style.opacity='1';node.element.style.background=node.baseBackground;Object.assign(node.element.style,node.baseImage);}for(const g of groups.values())if(g.overlay)g.overlay.style.display='none';});
+  el('motionReset').addEventListener('click',()=>{pause();elapsed=0;for(const g of groups.values()){g.elapsed=0;g.state='rest';g.currentScale=1;g.fromScale=1;g.currentTilt=0;g.fromTilt=0;g.progress=0;g.fromProgress=0;g.hiding=false;}el('motionScrub').value='0';for(const node of nodes.values()){node.element.style.transform=`rotate(${node.baseRotation}deg)`;node.element.style.opacity='1';node.element.style.background=node.baseBackground;Object.assign(node.element.style,node.baseImage);}for(const g of groups.values())if(g.overlay)g.overlay.style.display='none';});
   el('motionScrub').addEventListener('input',()=>{pause();elapsed=Number(el('motionScrub').value);for(const g of groups.values())g.elapsed=elapsed;paint(0);});
-  const request=type=>({type,rootId:scene?.blueprint.root.attributes?.FigmaNodeId,nodeId:targetId(),sizingMode:document.querySelector('input[name="sizingMode"]:checked').value,layoutPolicy:el('layoutPolicy').value});
+  const request=type=>({type,rootId:scene?.blueprint.root.attributes?.FigmaNodeId,nodeId:targetId(),mode:el('modeSelect').value,sizingMode:document.querySelector('input[name="sizingMode"]:checked').value,layoutPolicy:el('layoutPolicy').value});
+  function recipePreview(){
+    try{const target=nodes.get(targetId())?.spec;if(!target)throw Error('Pilih target layer.');draft=M.recipe(el('motionRecipe').value,target,saved);rebuildGroups();elapsed=0;paint(0);notice('Recipe preview belum disimpan. Klik Play lalu Apply recipe jika sesuai.');return true;}catch(error){notice(error.message,true);return false;}
+  }
+  el('motionRecipePreview').addEventListener('click',recipePreview);
+  el('motionRecipeApply').addEventListener('click',()=>{if(recipePreview())post({...request('SET_MOTION_RECIPE'),recipe:el('motionRecipe').value});});
   el('motionLoad').addEventListener('click',()=>{post(request('MOTION_PREVIEW'));notice('Loading source artwork…');});
   el('motionApply').addEventListener('click',()=>{try{const next=selectedSpec();const motions=M.validateList([...saved.filter(m=>m.targetNodeId===targetId()&&m.preset!==next.preset),next],targetId());post({...request('SET_NODE_MOTIONS'),motions});}catch(error){notice(error.message,true);}});
   el('motionRemove').addEventListener('click',()=>post({...request('SET_NODE_MOTIONS'),motions:saved.filter(m=>m.targetNodeId===targetId()&&m.preset!==el('motionPreset').value)}));
@@ -1223,12 +1408,13 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
   for(const [value,label]of [['merge','Update existing'],['keepBoth','Keep both'],['replace','Replace managed UI'],['cancel','Cancel if exists']]){const o=document.createElement('option');o.value=value;o.textContent=label;policy.append(o);}
   controls.append(policy);
   const zip=document.createElement('button');zip.id='btnExportZip';zip.textContent='Export ZIP';controls.append(zip);footer.prepend(controls);syncBridgeControls();
-  zip.onclick=()=>{if(!requireBridgeConnection())return;zip.disabled=true;parent.postMessage({pluginMessage:{type:'EXPORT_HANDOFF',mode:modeSelect.value,sizingMode:sizingMode(),layoutPolicy:document.getElementById('layoutPolicy').value}},'*');};
+  zip.onclick=()=>{if(!requireBridgeConnection())return;zip.disabled=true;parent.postMessage({pluginMessage:{type:'EXPORT_HANDOFF',bridgeGeneration,mode:modeSelect.value,sizingMode:sizingMode(),layoutPolicy:document.getElementById('layoutPolicy').value}},'*');};
   // Capture export messages before the existing handler sends them to the bridge.
   window.addEventListener('message',async event=>{
     const msg=event.data?.pluginMessage;if(!msg)return;
     if(msg.blueprint)msg.blueprint.importPolicy=policy.value;
     if(msg.type!=='HANDOFF_PAYLOAD_READY')return;
+    if(msg.bridgeGeneration!==undefined&&msg.bridgeGeneration!==bridgeGeneration)return;
     try{
       if(!requireBridgeConnection())return;
       if(!msg.ok)throw Error(msg.error);
@@ -1236,8 +1422,66 @@ if(typeof module!=='undefined')module.exports=FigtoBloxLayout;
       if(!response.ok)throw Error('ZIP export failed: '+await response.text());
       const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download='FigtoBlox-handoff.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
       setStatus('ZIP ready: blueprint, PNGs and mapping manifest.','var(--ok)');
-    }catch(err){setStatus(err.message,'var(--err)');}finally{zip.disabled=bridgeEnabled!==true;}
+    }catch(err){setStatus(err.message,'var(--err)');}finally{syncBridgeControls();}
   },true);
+})();
+</script><script>/* Read-only quality review. All names/errors use textContent, never source HTML. */
+(() => {
+  const el=id=>document.getElementById(id),R=FigtoBloxReview;
+  let blueprint=null,reviewRevision=0,transfer=null,receiptBusy=false,receiptAttempts=0;
+  function line(parent,text,nodeId){const row=document.createElement('div');row.style.cssText='font-size:10px;margin:6px 0;overflow-wrap:anywhere';row.textContent=text;if(nodeId){const button=document.createElement('button');button.textContent='Show';button.style.marginLeft='6px';button.onclick=()=>parentPost({type:'SELECT_NODE',nodeId:nodeId.split('::')[0]});row.append(button);}parent.append(row);}
+  const parentPost=pluginMessage=>parent.postMessage({pluginMessage},'*');
+  function render(bp){
+    blueprint=bp;reviewRevision++;el('reviewDecisions').replaceChildren();el('responsiveList').replaceChildren();el('changeList').replaceChildren();el('changeSummary').textContent='Klik Review changes untuk membandingkan sumber terakhir.';
+    if(!bp){el('reviewSummary').textContent='Pilih frame untuk review.';return;}
+    try{
+      const appearance=R.appearance(bp);el('reviewSummary').textContent=`${appearance.native} native · ${appearance.artwork} artwork · ${appearance.warnings.length} warning. Native tetap editable; PNG mempertahankan artwork, bukan kontrol di dalamnya.`;
+      for(const d of appearance.decisions.slice(0,60))line(el('reviewDecisions'),`${d.name}: ${d.decision==='artwork'?'PNG artwork':'Native editable'} (${d.override})`,d.id);
+      const check=R.responsive(bp);for(const e of check.estimates)line(el('responsiveList'),`${e.viewport.join(' × ')} → skala ${e.scale.toFixed(2)}, root ${e.rootSize.map(Math.round).join(' × ')}`);
+      for(const issue of check.issues.slice(0,40))line(el('responsiveList'),`${issue.viewport.join('×')} · ${issue.name}: ${issue.detail}`,issue.nodeId);
+      if(!check.issues.length)line(el('responsiveList'),'Tidak ada risiko ukuran pada estimasi ini. Ini bukan bukti visual/Play.');
+    }catch(error){el('reviewSummary').textContent=error.message;}
+  }
+  async function review(){
+    if(!blueprint){el('changeSummary').textContent='Pilih frame terlebih dahulu.';return;}
+    if(!requireBridgeConnection())return;
+    const revision=reviewRevision,bp=blueprint;el('changeSummary').textContent='Membandingkan…';
+    try{
+      const response=await fetch(BRIDGE_URL+'/api/export/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({blueprint:bp}),signal:AbortSignal.timeout(8000)});
+      if(response.status===404)throw Error('Bridge belum mendukung review. Restart bridge versi 1.2.');
+      const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||'Review belum tersedia. Restart bridge versi terbaru.');
+      if(revision!==reviewRevision)return;
+      const d=data.diff;el('changeList').replaceChildren();el('changeSummary').textContent=`${d.added.length} added · ${d.changed.length} changed · ${d.removed.length} removed. ${data.previous?'Baseline rev '+data.previous.rev+' ('+data.previous.status+').':'Belum ada ekspor sebelumnya.'}`;
+      for(const [kind,list]of [['ADD',d.added],['CHANGE',d.changed],['REMOVE',d.removed]])for(const n of list.slice(0,30))line(el('changeList'),`${kind} ${n.name}${n.fields?' · '+n.fields.join(', '):''}`,kind==='REMOVE'?null:n.id);
+      if(d.settings.length)line(el('changeList'),'Settings/motion: '+d.settings.join(', '));
+    }catch(error){if(revision===reviewRevision)el('changeSummary').textContent=error.message;}
+  }
+  async function pollReceipt(){
+    if(!transfer||receiptBusy||!bridgeOnline||!bridgeEnabled||receiptAttempts>=40)return;
+    receiptBusy=true;const current=transfer;receiptAttempts++;
+    try{
+      const response=await fetch(`${BRIDGE_URL}/api/mcp/transfers/${encodeURIComponent(current.transferId)}?seq=${current.seq}`,{signal:AbortSignal.timeout(4000)});
+      const data=await response.json();if(current!==transfer)return;
+      if(!response.ok||!data.ok)throw Error(data.error||'Receipt tidak tersedia');
+      liveRevText.textContent=`Rev #${current.rev} · ${data.status==='applied'?'Applied oleh Studio':data.status==='failed'?'Import gagal':data.status==='superseded'?'Digantikan ekspor baru':'Menunggu Studio'}`;
+      if(data.status==='failed')setStatus('Studio gagal import: '+(data.error||'lihat Output Studio'),'var(--err)');
+      if(data.status!=='pending')transfer=null;
+    }catch(error){if(current===transfer)liveRevText.textContent=`Rev #${current.rev} · Receipt belum terverifikasi (${error.message})`;}
+    finally{receiptBusy=false;if(transfer&&receiptAttempts>=40)liveRevText.textContent=`Rev #${transfer.rev} · Belum ada receipt final; cek Studio atau Reconnect.`;}
+  }
+  async function loadCapture(input){
+    const file=input.files[0];if(!file||file.type!=='image/png'||file.size>20*1024*1024)throw Error('Pilih PNG maksimal 20 MB.');
+    const url=URL.createObjectURL(file);
+    try{const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('PNG tidak dapat dibaca'));img.src=url;});if(image.width*image.height>4000000)throw Error('Panel membatasi capture 4 megapiksel. Gunakan CLI untuk gambar lebih besar.');const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const context=canvas.getContext('2d');context.drawImage(image,0,0);return context.getImageData(0,0,image.width,image.height);}finally{URL.revokeObjectURL(url);}
+  }
+  el('compareCaptures').onclick=async()=>{
+    try{el('compareResult').textContent='Comparing…';el('compareHeatmap').width=0;const [a,b]=await Promise.all([loadCapture(el('compareFigma')),loadCapture(el('compareRoblox'))]);const {heatmap,...report}=FigtoBloxImageDiff.compare(a,b,Number(el('compareThreshold').value));const canvas=el('compareHeatmap');canvas.width=a.width;canvas.height=a.height;canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(heatmap),a.width,a.height),0,0);el('compareResult').textContent=`${report.changedPercent.toFixed(2)}% pixels di atas toleransi ${report.threshold}; mean error ${report.meanAbsoluteError.toFixed(2)}/255. Magenta menandai perbedaan, bukan penilaian otomatis kualitas.`;}catch(error){el('compareResult').textContent=error.message;}
+  };
+  el('refreshReview').onclick=review;
+  el('bridgeReconnect').addEventListener('click',()=>{receiptAttempts=0;});
+  window.addEventListener('message',event=>{const msg=event.data?.pluginMessage;if(msg?.type==='SELECTION_PREVIEW')render(msg.ok?msg.blueprint:null);});
+  setInterval(pollReceipt,1500);
+  window.FigtoBloxReviewUI={render,review,trackTransfer:data=>{if(data.transferId&&data.seq){transfer={transferId:data.transferId,seq:data.seq,rev:data.rev};receiptAttempts=0;pollReceipt();}}};
 })();
 </script></body>
 </html>
