@@ -38,7 +38,9 @@ def check_links(root, tracked):
     files = [root / "README.md", *root.glob("skills/**/*.md"), *root.glob("templates/figma-starter/*.md")]
     files.extend(root / "docs" / name for name in (
         "MCP_CONNECTOR.md", "FIGTOBLOX_UI_MASTER_PLAN.md", "MAINTAINED_PATHS.md",
-        "DISTRIBUTION_REVIEW.md", "START_HERE.md", "RELEASE_INVENTORY.md"))
+        "DISTRIBUTION_REVIEW.md", "START_HERE.md", "RELEASE_INVENTORY.md", "PHASE6.md"))
+    files.extend(root.glob("docs/clients/*.md"))
+    files.extend(root.glob("docs/examples/*.md"))
     count = 0
     for doc in files:
         for url in re.findall(r"\]\(([^)]+)\)", doc.read_text(encoding="utf8")):

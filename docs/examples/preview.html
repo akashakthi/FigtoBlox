@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>FigtoBlox · City Watch preview comparison</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101722;color:#f6f9ff;font:20px "Segoe UI",sans-serif}
+main{max-width:1440px;margin:auto;padding:0 48px}
+#inventory{display:none}#inventory:target{display:block}#inventory:target~#settings{display:none}
+header,footer,li{display:flex;align-items:center}
+header{height:92px;border-bottom:1px solid #364255;gap:18px;font-size:24px}
+strong{color:#ffdc4f;font-weight:800;letter-spacing:-1px;font-size:30px}
+small{color:#67788f}i{font-style:normal;margin-left:auto;color:#bfccde;font-size:18px}
+.layout{display:grid;grid-template-columns:2fr 1fr;gap:48px;min-height:640px;padding:36px 0}
+h2{margin:0 0 18px;color:#8acaff;font-size:16px;letter-spacing:2px;text-transform:uppercase}
+h1{font-size:30px;margin:0 0 24px;letter-spacing:-.7px}
+img{width:100%;display:block;outline:2px solid #65bdff;outline-offset:3px}
+aside{color:#b9c9de;margin-top:18px;font-size:17px}
+ul{padding:0 16px;margin:0;background:#182334;border:1px solid #364255;border-radius:10px}
+li{height:46px;gap:10px;padding-left:calc(18px * var(--depth,0));border-bottom:1px solid #303b4e;font-size:18px}
+li:last-child{border:0}b{font-weight:600}
+li:before{content:"";width:9px;height:9px;background:#95a6bd;border-radius:2px}
+.TextButton:before{background:#ffda43}.TextLabel:before{background:#72d2ff}.ScrollingFrame:before{background:#64e1bd}
+span{margin-left:auto;color:#c1cde0;font:16px Consolas,monospace}
+footer{border-top:1px solid #364255;height:84px;gap:36px}
+footer b:last-of-type{color:#ffda43}
+@media(max-width:1000px){main{padding:0 20px}.layout{display:block}section{margin-bottom:36px}header,footer{flex-wrap:wrap;height:auto;padding:20px 0;gap:12px}li,span{font-size:14px}}
+</style>
+<main id="inventory">
+<header><strong>FigtoBlox</strong> <small>/</small> City Watch <i>02 &nbsp; Inventory</i></header>
+<div class="layout">
+<section><h2>Figma selection</h2><h1>Equipment</h1>
+<img src="../images/city-watch-equipment.png" alt="Equipment panel comparing two weapons">
+<aside>1440 × 754 &nbsp; / &nbsp; Hybrid &nbsp; / &nbsp; Scale &nbsp; / &nbsp; Fit</aside></section>
+<section><h2>Blueprint preview &nbsp; / &nbsp; Selected layers</h2>
+<ul><li class="root"><b>Equipment</b><span>Frame</span></li>
+<li style="--depth:1" class="TextLabel"><b>Balance</b><span>TextLabel</span></li>
+<li style="--depth:1" class="TextButton"><b>Close</b><span>TextButton</span></li>
+<li style="--depth:1" class="ScrollingFrame"><b>Items</b><span>ScrollingFrame</span></li>
+<li style="--depth:2" class="Frame"><b>ItemCards</b><span>Frame</span></li>
+<li style="--depth:3" class="TextButton"><b>Item01</b><span>TextButton</span></li>
+<li style="--depth:3" class="TextButton"><b>Item24</b><span>TextButton</span></li>
+<li style="--depth:1" class="Frame"><b>StatRows</b><span>Frame</span></li>
+<li style="--depth:1" class="TextButton"><b>Equip</b><span>TextButton</span></li>
+<li style="--depth:2" class="TextLabel"><b>Label</b><span>TextLabel</span></li>
+</ul>
+<aside>ItemCards contains 24 selectable items.</aside></section></div>
+<footer><b>157 nodes</b><b>27 images</b><b>3 warnings</b><i>Preview only &nbsp; / &nbsp; No uploads or Studio transfer</i></footer>
+</main>
+<main id="settings">
+<header><strong>FigtoBlox</strong> <small>/</small> City Watch <i>01 &nbsp; Settings</i></header>
+<div class="layout">
+<section><h2>Figma selection</h2><h1>Hi-Fi / SET-01 / Preferences 1</h1>
+<img src="../images/city-watch-settings.png" alt="Settings dialog over the City Watch HUD">
+<aside>1920 × 890 &nbsp; / &nbsp; Editable &nbsp; / &nbsp; Scale &nbsp; / &nbsp; Fit</aside></section>
+<section><h2>Blueprint preview &nbsp; / &nbsp; Selected layers</h2>
+<ul><li class="root"><b>Preferences 1</b><span>Frame</span></li>
+<li style="--depth:1" class="TextLabel"><b>Music</b><span>TextLabel</span></li>
+<li style="--depth:1" class="TextButton"><b>On</b><span>TextButton</span></li>
+<li style="--depth:1" class="TextLabel"><b>Graphics</b><span>TextLabel</span></li>
+<li style="--depth:1" class="TextButton"><b>High</b><span>TextButton</span></li>
+<li style="--depth:1" class="TextLabel"><b>Reduced motion</b><span>TextLabel</span></li>
+<li style="--depth:1" class="TextButton"><b>Off</b><span>TextButton</span></li>
+<li style="--depth:1" class="TextButton"><b>Done</b><span>TextButton</span></li>
+<li style="--depth:2" class="TextLabel"><b>Label</b><span>TextLabel</span></li>
+<li style="--depth:1" class="TextButton"><b>Dismiss</b><span>TextButton</span></li>
+</ul>
+<aside>Check that Done contains an editable label.</aside></section></div>
+<footer><b>140 nodes</b><b>46 images</b><b>28 warnings</b><i>Preview only &nbsp; / &nbsp; No uploads or Studio transfer</i></footer>
+</main>
+</html>

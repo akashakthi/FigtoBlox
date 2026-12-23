@@ -15,7 +15,7 @@ The bridge listens on `127.0.0.1:8790`. Import `figma-plugin/manifest.json` thro
 
 Install the Studio importer with `install-studio-plugin.ps1` when requested. Open a test place in Studio Edit mode, open FigtoBlox, allow plugin HTTP access when prompted, and enable **Live Sync + Auto-Sync**. No Studio receiver appears until the plugin polls the bridge.
 
-MCP command: the absolute Node executable; args: the absolute `mcp-server/server.mjs`. Install `figtoblox` in Codex `config.toml` and Hermes `config.yaml` with `scripts/install_mcp.py`. The installer preserves other integrations, backs up changed configs, and copies this skill. Reload MCP integration/start a fresh client session after installation if tools are absent; do not kill active work.
+Register the absolute Node executable and the absolute `mcp-server/server.mjs` path as its sole argument. In the repository, follow `docs/clients/README.md` for one active profile. Use `python scripts/install_mcp.py install --client codex --mode connector --dry-run` as a Codex example. Review the destinations before applying, then reload the integration and test from a new session.
 
 Diagnostics:
 

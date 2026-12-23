@@ -1,10 +1,10 @@
 # FigtoBlox Design Suite — implementation master plan
 
-**Status** Phase 5 in progress. Phase 4 verified in DummyUI and local tests. P3.5 awaits a clean Figma duplicate · **Audience** designers, game developers, AI integrators and maintainers
+**Status** Phase 6 complete for local setup and preview. Host coverage is listed in the [compatibility table](clients/COMPATIBILITY.md). P5.6 remains preview only. Phase 4 verified in DummyUI and local tests. P3.5 awaits a clean Figma duplicate · **Audience** designers, game developers, AI integrators and maintainers
 
 **Repository** [akashakthi/FigtoBlox](https://github.com/akashakthi/FigtoBlox) · **Starting point** local 1.2 documentation and working tree
 
-**Next task** P5.4 · P3.5 remains open · [Release inventory and evidence](RELEASE_INVENTORY.md)
+**Next task** P9.1 internal pilot · [Phase 6 work log](PHASE6.md) · P3.5 and P5.6 remain open.
 
 A teammate should be able to start with a game idea or an existing Figma file, use one AI skill to explore layouts, choose a direction, build an editable interface, and verify it in Roblox Studio. A designer who only needs a brief, concept review or prototype should be able to stop there.
 
@@ -42,7 +42,7 @@ Keep the nine phases independently reviewable. Each numbered checkbox can become
 |---|---|---|
 | Product | [README](../README.md) opens with release history and describes a private tool. [MCP guide](MCP_CONNECTOR.md) describes a local connector. | Make first success the entry point. Move historical details to release notes. |
 | Skills | [Catalog](../skills/README.md) lists five working-tree skills. Design system and Figma authoring directories were untracked during the audit. | Compare the release commit to the manifest. A local directory does not reach a fresh clone automatically. |
-| Installer | [Installer](../scripts/install_mcp.py) checks for both existing Codex and Hermes configs before updating either. A missing skill directory can yield an empty copy loop. | Select one client at a time, validate all inputs first, report exact installed files. |
+| Installer | [Single-client setup](clients/README.md) supports separate skill and connector installation. | Verify the active profile in the host after a local install. |
 | Version drift | [Preset source](../shared/motion-presets.json) lists 12 entries. Older local guidance and the MCP guide still refer to nine. Local game UI instructions also depend on an extra icon skill. | Generate capability lists from source and make optional resources explicit. |
 | Transport | [MCP server](../mcp-server/server.mjs) uses local stdio. [Local bridge](../bridge-local/server.mjs) connects exporter panels and Studio receivers. | Keep the separate WebSocket desktop bridge out of the default tutorial. |
 | Distribution | The optional UI Resources collection is [excluded from Git](DISTRIBUTION_REVIEW.md#history-and-operational-boundaries). No root license was found in the audit. | Separate shareable work from private assets and resolve distribution terms before wider access. |
@@ -362,13 +362,13 @@ Use the full score only when all categories were reviewed. For partial work, rep
 
 **Goal** A first-time user can choose a client, install the workflow, understand its limits and reach a verifiable first result. Write and test these guides before linking them from the live README.
 
-- [ ] **P6.1 Package the skill.** Generate one versioned folder, host-compatible upload archives and a plain Markdown prompt pack from the same source. Include required references and allowed templates. Test archive roots, relative links, encoding, checksums and absence of private content.
-- [ ] **P6.2 Improve the installer.** Add independent client selection, skill-only and connector-only modes, dry-run, setup diagnostics, version reporting, repair, upgrade and uninstall. Preserve unrelated settings and detect duplicate skill copies. Back up changed config, validate before writing and roll back partial failures. Never require another AI client.
-- [ ] **P6.3 Build the client guides.** Cover each row below with prerequisites, tested app version, OS, exact skill placement or upload, connector settings, reload, first prompt, expected status, recovery, upgrade and removal. Distinguish capabilities provided by the host from results tested with FigtoBlox.
-- [ ] **P6.4 Rewrite the root README in English.** Keep a short first-run path, screenshots from the actual release and direct links to detailed guides. Preserve useful existing documentation and separate plans, release history and legacy research.
-- [ ] **P6.5 Ship two tutorials.** Start with a no-key Settings panel using editable labels and controls. Follow with the full Inventory example. Show the expected output after each action, including a screenshot of the selected target and resulting hierarchy.
-- [ ] **P6.6 Test installation in isolation.** Use clean profiles, paths with spaces, a single installed client, missing dependencies, existing unrelated MCP servers, duplicate installs, interrupted updates and uninstall. Verify a second installation makes no unexpected changes.
-- [ ] **P6.7 Record compatibility.** Track skill discovery, reference loading, image capability, tool discovery, Figma roundtrip, preview, import, receipt, Play and uninstall individually for each client. Attach tested version and date. Use Verified, Partial, Untested or Unsupported per capability.
+- [x] **P6.1 Package the skill.** Generate one versioned folder, host-compatible upload archives and a plain Markdown prompt pack from the same source. Include required references and allowed templates. Test archive roots, relative links, encoding, checksums and absence of private content.
+- [x] **P6.2 Improve the installer.** Add independent client selection, skill-only and connector-only modes, dry-run, setup diagnostics, version reporting, repair, upgrade and uninstall. Preserve unrelated settings and detect duplicate skill copies. Back up changed config, validate before writing and roll back partial failures. Never require another AI client.
+- [x] **P6.3 Build the client guides.** Cover each row below with prerequisites, tested app version, OS, exact skill placement or upload, connector settings, reload, first prompt, expected status, recovery, upgrade and removal. Distinguish capabilities provided by the host from results tested with FigtoBlox.
+- [x] **P6.4 Rewrite the root README in English.** Keep a short first-run path, screenshots from the actual release and direct links to detailed guides. Preserve useful existing documentation and separate plans, release history and legacy research.
+- [x] **P6.5 Ship two tutorials.** Start with a no-key Settings panel using editable labels and controls. Follow with the full Inventory example. Show the expected output after each action, including a screenshot of the selected target and resulting hierarchy.
+- [x] **P6.6 Test installation in isolation.** Use clean profiles, paths with spaces, a single installed client, missing dependencies, existing unrelated MCP servers, duplicate installs, interrupted updates and uninstall. Verify a second installation makes no unexpected changes.
+- [x] **P6.7 Record compatibility.** Track skill discovery, reference loading, image capability, tool discovery, Figma roundtrip, preview, import, receipt, Play and uninstall individually for each client. Attach tested version and date. Use Verified, Partial, Untested or Unsupported per capability.
 
 ### Two onboarding paths from one clone
 
@@ -392,9 +392,9 @@ Proposed documentation paths under `docs/` include `getting-started/`, `clients/
 
 ### AI client installation and connection matrix
 
-These are **implementation targets**. The existing installer covers Codex and Hermes together. Provider documentation establishes possible integration routes. FigtoBlox compatibility still requires the P6.7 tests. Recheck official instructions before every release.
+The [client guides](clients/README.md) distinguish provider capabilities from [tested results](clients/COMPATIBILITY.md). Recheck official instructions before each release.
 
-| Guide to write | Install the workflow | Connect tools and prove it works |
+| Client guide | Install the workflow | Connect tools and prove it works |
 |---|---|---|
 | `clients/claude-code.md` | Copy the complete folder to `.claude/skills/figtoblox-ui/` for a project or `~/.claude/skills/figtoblox-ui/` for personal use. Confirm discovery with a planning prompt. [Claude Code skills](https://code.claude.com/docs/en/skills) | Register the local Node entry point using the [Claude Code MCP guide](https://code.claude.com/docs/en/mcp). Check server status and list documents from Claude Code. |
 | `clients/claude.md` | Upload the reviewed skill ZIP in the available Skills interface. Confirm account and organization permissions. [Claude skills](https://support.claude.com/en/articles/12512180-use-skills-in-claude) | Test [Claude Desktop local MCP](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) separately. Evaluate a desktop extension if useful. For browser-only sessions offer planning and file exchange until a supported remote route has been tested. |
@@ -450,7 +450,7 @@ Local AI client → MCP over stdio → mcp-server/server.mjs
                       document/session    receiver/receipt
 ```
 
-1. Obtain repository access if needed. Use GitHub's normal authentication or an approved release archive. Never place a token in a copyable clone command. Use Node.js 20+ for the combined local stack. The existing Python installer also needs Python 3.11+, PyYAML and both client configs.
+1. Obtain repository access if needed. Use GitHub's normal authentication or an approved release archive. Never place a token in a copyable clone command. Use Node.js 20+ for the combined local stack. Use Python 3.11+ for the installer and PyYAML for the Hermes connector.
 2. Prepare a source checkout. Skip cloning if already inside the intended checkout.
 
 ```powershell
@@ -461,7 +461,7 @@ npm ci --prefix mcp-server --ignore-scripts
 node figma-plugin/build.mjs
 ```
 
-3. Install the skill and configure the chosen AI client using its guide. For the current combined Codex/Hermes path only, review the existing configs and run `python scripts/install_mcp.py` with the stated prerequisites. The proposed mega skill will require the phase 6 package. Reload the client.
+3. Follow the [client guide](clients/README.md) for the chosen profile. Review the dry run, apply the installation and reload that client.
 4. Check whether a healthy bridge already owns port 8790. If absent, run `node bridge-local/server.mjs` once in a dedicated terminal. Keep it running. The AI client launches the stdio server separately.
 5. In Figma Desktop import [the exporter manifest](../figma-plugin/manifest.json) as a development plugin. Open the intended test file, run **FigtoBlox — Roblox UI Bridge**, enable Bridge and keep the panel open. Select the sample frame.
 6. From a second terminal at the repository root run the probes below. Replace sample IDs with the exact values from the first response.

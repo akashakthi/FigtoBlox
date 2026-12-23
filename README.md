@@ -1,8 +1,38 @@
 # FigtoBlox
 
-Turn a game idea into editable Figma screens, then preview and import them in Roblox Studio. Work with a local AI assistant or use the two plugins manually. No API key is needed for the first preview.
+Design a game menu in Figma, preview its Roblox hierarchy and import the approved frame into Studio. You can use a local AI assistant or work directly with the plugins.
 
-[Setup guide](docs/START_HERE.md) · [Copy a prompt](skills/figtoblox-ui/references/workflow/cookbook.md) · [Share with your team](docs/QUICKSTART_MESSAGE.md) · [Troubleshooting](docs/MCP_CONNECTOR.md)
+**First run** · [Preview Settings without a key](docs/examples/settings.md) → [Try the 24-item inventory](docs/examples/inventory.md) · [Send the quick start to a teammate](docs/QUICKSTART_MESSAGE.md)
+
+![City Watch Equipment in Figma beside the selected Roblox blueprint hierarchy](docs/images/preview-inventory.png)
+
+*Figma source and selected rows from the live blueprint preview. Studio rendering and Play still need separate checks.*
+
+## Choose your setup
+
+| I want to… | Start here |
+|---|---|
+| Plan screens and compare concepts | [Install the skill or use plain Markdown](docs/clients/README.md#build-an-upload-or-prompt-pack). No plugin or key required. |
+| Let a local AI inspect Figma | [Codex](docs/clients/codex.md) · [Claude Code](docs/clients/claude-code.md) · [Claude Desktop](docs/clients/claude.md) · [Antigravity](docs/clients/antigravity.md) · [Hermes](docs/clients/hermes.md) · [Custom AI](docs/clients/custom-ai.md) |
+| Use web chat | [ChatGPT](docs/clients/chatgpt.md) or [Claude](docs/clients/claude.md) for planning and file exchange. This checkout provides local tools only. |
+| Work without AI | [Manual plugin setup](docs/START_HERE.md#path-b--do-the-same-steps-manually) and JSON export with an optional image ZIP. |
+
+Check [tested versions and limits](docs/clients/COMPATIBILITY.md). The Windows source path uses Node.js 20+ with npm for local tools, Figma Desktop for export and Roblox Studio only for import. The optional installer takes Python 3.11+ and needs PyYAML for the Hermes connector.
+
+## Install with AI
+
+[Download the source ZIP](https://github.com/akashakthi/FigtoBlox/archive/refs/heads/main.zip) and extract it, or clone the repository. For packaged builds check [Releases](https://github.com/akashakthi/FigtoBlox/releases).
+
+```powershell
+git clone https://github.com/akashakthi/FigtoBlox.git
+Set-Location FigtoBlox
+```
+
+Open that folder in a local coding assistant and paste this request.
+
+> Read docs/START_HERE.md. Set up FigtoBlox for my current client only. Show me the dry run, preserve existing settings and install the skill and local connector. Build the exporter, guide me through Figma permissions and help me preview Settings. Show me the editable controls and warnings. Keep uploads off and stop before Studio.
+
+For manual installation, [choose one client](docs/clients/README.md) and follow the [connection runbook](docs/START_HERE.md). The local connector starts or reuses the bridge. Open the exporter, enable Bridge and select one frame. Use `node mcp-server/probe.mjs` to find its document and session, then [verify the exact selection](docs/MCP_CONNECTOR.md#check-a-connection).
 
 ## From idea to Roblox in six steps
 
@@ -12,35 +42,6 @@ Turn a game idea into editable Figma screens, then preview and import them in Ro
 4. **Choose a layout.** Ask for three concept images using the same content. Pick one or combine details. Make this choice before defining colors, typography and components.
 5. **Build in Figma.** Ask for user flows, low-fidelity wireframes, a reusable design system and high-fidelity screens. Add a clickable prototype if useful. Review the layout on your target devices.
 6. **Bring it into Roblox.** Select an approved frame. Ask for a FigtoBlox preview, review the warnings and name your test place before requesting import. Use the manual JSON path or another compatible integration if preferred. Check the result in Play.
-
-## Install with AI
-
-```powershell
-git clone https://github.com/akashakthi/FigtoBlox.git
-Set-Location FigtoBlox
-```
-
-Open that folder with a local assistant that can read files and run commands. Paste this request.
-
-> Read docs/START_HERE.md. Set up FigtoBlox for my current AI client, including the figtoblox-ui skill, Figma plugin, Studio plugin and MCP connection. Preserve existing settings. Walk me through any plugin imports or permissions I need to handle. Verify my selected Figma frame with a preview. Stop before sending or uploading.
-
-Claude Code, Codex and Antigravity users can start with the [skill installation guide](skills/README.md). For ChatGPT or a custom assistant without local access, use the prompts and manual steps. Chat alone cannot install plugins on your computer.
-
-## Install manually on Windows
-
-Install Node.js 20+ with npm, Figma Desktop and Roblox Studio. Run these commands from the cloned folder.
-
-```powershell
-npm ci --prefix bridge-local --ignore-scripts
-npm ci --prefix mcp-server --ignore-scripts
-node figma-plugin/build.mjs
-```
-
-1. **Skill.** Copy the whole [figtoblox-ui](skills/figtoblox-ui/SKILL.md) folder into your client's supported skill directory. Keep the references and templates together. Skip this for a plugin-only workflow.
-2. **Figma.** In Figma Desktop, choose Plugins → Development → Import plugin from manifest. Select `figma-plugin/manifest.json`. Open your file and run **FigtoBlox — Roblox UI Bridge**. Turn Bridge on and keep its panel open.
-3. **Studio.** Back up any installed copy. Copy [FigtoBlox.rbxm](dist/FigtoBlox.rbxm) to `%LOCALAPPDATA%\Roblox\Plugins`. Reopen Studio when safe, launch FigtoBlox in a test place, allow local HTTP and enable Live Sync and Auto-Sync for a live connection.
-4. **Bridge.** For AI control, [configure local MCP](docs/START_HERE.md#path-b--do-the-same-steps-manually) with Node and the absolute path to `mcp-server/server.mjs`. It starts or reuses the bridge. Without MCP, start `node bridge-local/server.mjs` once for live transfers. For offline exchange use the Figma plugin's Copy JSON and paste into the Studio importer.
-5. **Verify.** Try the [SHOP01 fixture](docs/MAINTAINED_PATHS.md#no-key-first-run) or run `node mcp-server/probe.mjs`. Check the document, selected frame and destination before a transfer. For image uploads see [optional Open Cloud and .env setup](skills/figtoblox/references/image-uploads.md). Keep credentials out of chat and Git.
 
 ## Start a design
 
@@ -106,8 +107,21 @@ Use descriptive names and keep text and controls separate from artwork. For exam
 
 The example uses simulated outcomes. Your game still owns inventory, rewards, transactions and persistence. Preview, importer acknowledgement and a successful Play test are separate checks.
 
-## Maintainer notes
+**Before sending**, review the target place, receiver ID and import policy. Use a test place and check which existing objects would change. Keep [optional image uploads](skills/figtoblox/references/image-uploads.md) off unless requested. Save the transfer ID and sequence, then [verify the importer receipt](docs/MCP_CONNECTOR.md#after-an-authorized-send) before retrying.
 
-[Archived Indonesian guide](docs/LEGACY_README_ID.md) · [Maintained tools](docs/MAINTAINED_PATHS.md) · [Distribution review](docs/DISTRIBUTION_REVIEW.md)
+## Troubleshooting
 
-This is a development checkout. The example link opens the design in Figma subject to its sharing permissions. Review the distribution inventory before sharing a copy outside the team.
+| Symptom | Next check |
+|---|---|
+| Missing skill or tools | Run [doctor](docs/clients/README.md#install-a-local-profile) with the same profile flags. Reload the app and check for duplicate copies. |
+| No file or session expired | Keep the exporter visible, relist files and [probe the current session](docs/MCP_CONNECTOR.md#bridge-startup-and-recovery). |
+| Missing artwork or flattened text | Review the [Inventory diagnostics](docs/examples/inventory.md). Map image IDs separately. |
+| Previous setup stopped working | [Repair, upgrade, uninstall or recover from a backup](docs/clients/README.md#maintain-or-remove). |
+
+## Contributing and history
+
+Use the [repository map](docs/MAINTAINED_PATHS.md) to locate the plugins, bridge and [MCP tools](docs/MCP_CONNECTOR.md). Preserve the [blueprint schema](schema/blueprint.schema.json) and test changes with [the checkout validator](scripts/check_phase1.py). Include the profile, steps to reproduce and redacted results in a contribution.
+
+[Release inventory](docs/RELEASE_INVENTORY.md) · [Change history](https://github.com/akashakthi/FigtoBlox/commits/main/) · [Roadmap](docs/FIGTOBLOX_UI_MASTER_PLAN.md) · [Archived Indonesian guide](docs/LEGACY_README_ID.md)
+
+This source checkout has no repository-wide license file. Check [distribution and asset permissions](docs/DISTRIBUTION_REVIEW.md) before redistribution. Access to the live example depends on its Figma sharing settings.

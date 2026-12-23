@@ -1,15 +1,39 @@
 """Exercise the portable skill in an empty workspace without network or client config."""
 import runpy
+import hashlib
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
 from install_mcp import install_skill
-from package_ui_skill import ROOT, build, contents
+from package_ui_skill import ROOT, build, contents, package, VERSION
 
 
 class PortableSkillTests(unittest.TestCase):
+    def test_portable_outputs(self):
+        bundle = package(self.folder, self.skill)
+        self.assertEqual(bundle.name, f"figtoblox-ui-{VERSION}")
+        self.assertEqual(contents(bundle / "figtoblox-ui"), contents(self.skill))
+        sums = (bundle / "SHA256SUMS").read_bytes()
+        self.assertEqual((package(self.folder, self.skill) / "SHA256SUMS").read_bytes(), sums)
+        for line in sums.decode().splitlines():
+            sha, name = line.split("  ", 1)
+            self.assertEqual(hashlib.sha256((bundle / name).read_bytes()).hexdigest(), sha)
+        for archive, prefix in [("figtoblox-ui.zip", "figtoblox-ui/"), ("skill-root.zip", "")]:
+            with zipfile.ZipFile(bundle / archive) as z:
+                self.assertEqual({n: z.read(n) for n in z.namelist()},
+                                 {prefix + k: v for k, v in contents(self.skill).items()})
+        pack = (bundle / "prompts.md").read_text(encoding="utf8")
+        self.assertIn("## assets/templates/brief.md", pack)
+        self.assertNotRegex(pack, r"\]\((?!https://|#)")
+
+    def test_private_resources_rejected(self):
+        for extra in ["[Private](private.md)", "API_KEY=not-a-real-key", "library/ui-resources"]:
+            (self.skill / "SKILL.md").write_bytes(contents()["SKILL.md"] + extra.encode())
+            with self.assertRaises(ValueError):
+                package(self.folder, self.skill)
+
     def test_atomic_guide_and_prompts_travel_with_the_skill(self):
         files = contents(self.skill)
         guide = files["references/figma/atomic-design.md"].decode()

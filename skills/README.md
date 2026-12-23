@@ -26,7 +26,7 @@ The following folders remain available for earlier workflows. The portable skill
 | [figtoblox-design-system](figtoblox-design-system/SKILL.md) | Palette, typography, variables/styles dan komponen/variants sebelum screen; adaptasi figma-generate-library untuk Roblox. |
 | [figtoblox-figma-authoring](figtoblox-figma-authoring/SKILL.md) | Naming/tag layer, native button/frame, Auto Layout, Hug/Fill, scroll/grid dan pemeriksaan blueprint; adaptasi figma-use untuk MCP FigtoBlox. |
 
-The existing `scripts/install_mcp.py` installer updates **both** Codex and Hermes. It requires both existing configurations and copies the portable skill plus the five compatibility skills. For one client use the manual steps above.
+Use the [single-client installer](../docs/clients/README.md) with `--mode skill`, `--mode connector` or both. The installer packages the portable skill. Install individual compatibility skills manually only when needed.
 
 Untuk fondasi UI, mulai dengan `figtoblox-design-system`; saat membuat node, pakai `figtoblox-figma-authoring` dan transport `figtoblox`. Keduanya memakai Plugin API lewat exporter existing, tanpa computer use. Contoh: “Buat palette dan perbandingan font dari referensi ini dulu; lanjut komponen setelah arah visual dipilih. Siapkan naming, Auto Layout dan specimen scroll yang bisa diperiksa di blueprint Roblox.”
 
