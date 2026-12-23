@@ -58,7 +58,7 @@ Measured Play viewport 1141×674, root 1141×641.8125: exact proportional shrink
 
 ## Private resource library and adapted skills
 
-UI Resources snapshot: 1134 catalog records, 977 unique explicit public download URLs, all 977 saved locally (377078391 bytes). Metadata-only website/plugin/tutorial references remain links. [Offline gallery](../library/ui-resources/index.html), [manifest/provenance/usage](../library/ui-resources/README.md). Per-resource permissions still apply; private GitHub storage is not a redistribution license.
+UI Resources snapshot: 1134 catalog records, 977 unique explicit public download URLs, all 977 saved locally (377078391 bytes). Metadata-only website/plugin/tutorial references remain links. The gallery and provenance records stay local. See [distribution review](DISTRIBUTION_REVIEW.md#history-and-operational-boundaries).
 
 Three skills are installed in Codex and Hermes: `figtoblox` (conversion/delivery), `juice-animation` (user rulebook adaptation), and `game-ui-ux` (Figma-first game UI). Selected UI UX Pro Max and taste-skill source text is pinned with MIT notices under `third_party/design-skills/`; upstream datasets/CLI are not installed. [Sources and adaptation decisions](../skills/game-ui-ux/references/sources.md).
 

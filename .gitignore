@@ -34,3 +34,6 @@ reference/
 
 # Private per-project work records
 .figtoblox/projects/
+
+# Local UI Resources cache, offline gallery and creator records
+/library/ui-resources/

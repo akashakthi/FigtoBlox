@@ -16,15 +16,15 @@ The [file allowlist](phase1-runtime.json) defines an isolated **bridge and MCP s
 | UI UX Pro Max and taste-skill adaptations | Conditional, outside this test set | [Source records](../skills/game-ui-ux/references/sources.md), [Next Level Builder notice](../skills/game-ui-ux/references/LICENSE-ui-ux-pro-max.txt) and [Leonxlnx notice](../skills/game-ui-ux/references/LICENSE-taste-skill.txt). Keep notices with adapted material. | Skill owner |
 | Figma library and authoring adaptations | Unresolved for wider sharing | Both pending skill folders carry `references/sources.md` and `LICENSE-figma.txt` identifying Figma Developer Terms. Preserve both notices. Verify scope before redistribution. | Skill owner |
 | Juice Rulebook, private LihFolk vault, proprietary briefs, screenshots and reference style profiles | Internal only | Keep source attribution in private records. Exclude original material and unreviewed adaptations. | Design lead |
-| Fonts, icons, artwork, audio, resource archives and motion library | Internal only or unresolved by item | [Private library notes](../library/ui-resources/README.md) and creator records stay private. No bundled fonts. Font family mappings do not include font files. Require a source and permission record per future asset. | Art lead |
+| Fonts, icons, artwork, audio, resource archives and motion library | Internal only or unresolved by item | Keep the optional UI Resources collection and creator records outside Git. No bundled fonts. Font family mappings do not include font files. Require a source and permission record per future asset. | Art lead |
 | Achievement prototype, reference capture, generated artwork, project scripts and live-test helpers | Internal only | Keep project and generation provenance locally. Use a separate original example for onboarding. | Design lead |
 | Environment files, local installation records, logs, backups, caches, user paths, session data and captures | Excluded | No credentials or machine-specific records in review artifacts. | Maintainer |
 
 ## History and operational boundaries
 
-At `2ea8b62` the local repository was not shallow. The 18 commits reachable from local refs included library changes at `867f5a8` and `9238d8a`. The index included 982 UI Resources files and 13 Wisp Motion files. A historical filename check for environment files, keys, credentials, logs and local installation records found only the example environment file among those patterns. This check cannot establish that all file contents, deleted objects or remote-only refs are free of private data.
+The original Phase 1 audit counted 982 UI Resources files and 13 Wisp Motion files. The public branch was rewritten to exclude `library/ui-resources/` from every revision. Wisp Motion is separate. The private offline gallery is optional and ignored by Git. Always check the staged paths before publishing. A historical filename check for environment files, keys, credentials, logs and local installation records found only the example environment file among those patterns. This check cannot establish that all file contents, deleted objects or remote-only refs are free of private data.
 
-Keep repository visibility unchanged. Before widening access, review history and content for secrets, private work and provenance, obtain an owner decision on licensing, and use a separate clean distribution tree if needed. A filtered artifact does not remove historical Git objects.
+After the history rewrite, use a fresh clone. Preserve local work and private assets separately before switching checkouts. Reapply only reviewed changes. Merging an old branch can restore excluded history. Copies made before the rewrite may still contain those files.
 
 ## Change control
 

@@ -1,12 +1,12 @@
 # FigtoBlox release inventory
 
-**Scope** Phase 1 internal review · **Owner** FigtoBlox maintainer · **Baseline** `main` at `2ea8b62`
+**Scope** Phase 1 internal review · **Owner** FigtoBlox maintainer · **Baseline** `main` at `f4e71f2`
 
 This is a snapshot of the input to [Phase 1](FIGTOBLOX_UI_MASTER_PLAN.md#phase-1--prepare-a-shareable-baseline). A working copy, a clean checkout of the baseline and an installed client have different contents. No release tag, distribution permission or installed-client upgrade is implied.
 
 ## P1.1 — compare inputs
 
-The starting Git index contained 1,168 files, including 995 under `library/`. The worktree had edits to `README.md`, `docs/MCP_CONNECTOR.md`, `scripts/install_mcp.py` and `skills/README.md`. The master plan and nine files in two new skill directories were untracked. Local session logs are outside this inventory.
+Before the history cleanup the starting Git index contained 1,168 files, including 995 under `library/`. The equivalent baseline above excludes 982 private files. The worktree had edits to `README.md`, `docs/MCP_CONNECTOR.md`, `scripts/install_mcp.py` and `skills/README.md`. The master plan and nine files in two new skill directories were untracked. Local session logs are outside this inventory.
 
 | Area | Baseline commit | Local candidate before Phase 1 |
 |---|---|---|
@@ -67,7 +67,7 @@ The checker exports selected paths from Git into an isolated folder under ignore
 
 ### Local candidate results
 
-The final run used Git base `2ea8b62` with the Phase 1 overlay and a populated offline npm cache. The new files still need to be included in a release commit.
+The final run used Git base `f4e71f2` with the Phase 1 overlay and a populated offline npm cache. The new files still need to be included in a release commit.
 
 | Check | Observed result |
 |---|---|
