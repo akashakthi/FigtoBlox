@@ -77,6 +77,9 @@
     .sizing-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
     .sizing-toggle { display:flex; border:1px solid var(--stroke); border-radius:6px; overflow:hidden; }
     .sizing-toggle label { cursor:pointer; }
+    .zip-options summary { cursor:pointer; font-weight:600; }
+    .zip-options p { font-size:11px; line-height:1.45; color:var(--dim); }
+    .zip-options label { display:flex; align-items:center; gap:6px; min-height:26px; cursor:pointer; }
     .sizing-toggle input { position:absolute; opacity:0; }
     .sizing-toggle span { display:block; padding:5px 12px; background:var(--field); color:var(--dim); }
     .sizing-toggle input:checked + span { background:var(--accent); color:var(--text); }
@@ -396,6 +399,12 @@
       <div id="firstProject"></div>
     </div>
     <div class="pane" id="pane-review">
+      <details class="card zip-options"><summary>Advanced ZIP · Experimental</summary>
+        <p>Choose optional Luau modules for Export ZIP. Check advanced/report.json before adding them to your game.</p>
+        <label><input type="checkbox" id="zipTheme"> Theme snapshot</label>
+        <label><input type="checkbox" id="zipRoutes"> Panel navigation</label>
+        <label><input type="checkbox" id="zipButtons"> Button/Primary states</label>
+      </details>
       <div class="card"><div class="card-title">Export review</div><div id="reviewSummary">Pilih frame untuk review.</div><div id="reviewDecisions"></div></div>
       <div class="card"><div class="card-title">Responsive preflight</div><p style="font-size:10px;color:var(--dim);">Estimasi geometri untuk desktop, landscape dan portrait. Tetap tes teks panjang, angka berubah, daftar bertambah dan input di Play.</p><div id="responsiveList"></div></div>
       <div class="card"><div class="card-title">Changes since last send</div><button id="refreshReview">Review changes</button><div id="changeSummary">Hubungkan Bridge untuk membandingkan ekspor terakhir.</div><div id="changeList"></div><p style="font-size:10px;color:var(--dim);">Perbandingan sumber ekspor. Edit manual di Studio dan perubahan piksel artwork tidak diperiksa. Update dapat menimpa properti managed.</p></div>
@@ -1545,7 +1554,18 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
   for(const [value,label]of [['merge','Update existing'],['keepBoth','Keep both'],['replace','Replace managed UI'],['cancel','Cancel if exists']]){const o=document.createElement('option');o.value=value;o.textContent=label;policy.append(o);}
   controls.append(policy);
   const zip=document.createElement('button');zip.id='btnExportZip';zip.textContent='Export ZIP';controls.append(zip);footer.prepend(controls);syncBridgeControls();
-  zip.onclick=()=>{if(!requireBridgeConnection())return;zip.disabled=true;parent.postMessage({pluginMessage:{type:'EXPORT_HANDOFF',bridgeGeneration,mode:modeSelect.value,sizingMode:sizingMode(),layoutPolicy:document.getElementById('layoutPolicy').value}},'*');};
+  const modules=['Theme','Buttons','Routes'].map(name=>document.getElementById('zip'+name));
+  for(const box of modules)box.onchange=()=>{
+    const count=modules.filter(item=>item.checked).length;
+    zip.textContent=count?'Export ZIP (+'+count+')':'Export ZIP';
+  };
+  zip.onclick=()=>{
+    if(!requireBridgeConnection())return;
+    const options={theme:modules[0].checked,buttons:modules[1].checked,routes:modules[2].checked};
+    const advanced=Object.values(options).some(Boolean)?options:undefined;
+    zip.disabled=true;
+    parent.postMessage({pluginMessage:{type:'EXPORT_HANDOFF',advanced,bridgeGeneration,mode:modeSelect.value,sizingMode:sizingMode(),layoutPolicy:document.getElementById('layoutPolicy').value}},'*');
+  };
   // Capture export messages before the existing handler sends them to the bridge.
   window.addEventListener('message',async event=>{
     const msg=event.data?.pluginMessage;if(!msg)return;
@@ -1555,10 +1575,11 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
     try{
       if(!requireBridgeConnection())return;
       if(!msg.ok)throw Error(msg.error);
-      const response=await fetch(BRIDGE_URL+'/api/handoff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({blueprint:msg.blueprint,images:msg.images})});
+      const response=await fetch(BRIDGE_URL+'/api/handoff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({blueprint:msg.blueprint,images:msg.images,advanced:msg.advanced})});
       if(!response.ok)throw Error('ZIP export failed: '+await response.text());
+      if(msg.advanced && response.headers.get('X-FigtoBlox-Advanced')!=='1')throw Error('Update and restart the local bridge for advanced ZIP export.');
       const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download='FigtoBlox-handoff.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-      setStatus('ZIP ready: blueprint, PNGs and mapping manifest.','var(--ok)');
+      setStatus(msg.advanced?'ZIP ready. Check advanced/report.json ('+msg.advanced.issues.length+' warnings).':'ZIP ready: blueprint, PNGs and mapping manifest.','var(--ok)');
     }catch(err){setStatus(err.message,'var(--err)');}finally{syncBridgeControls();}
   },true);
 })();

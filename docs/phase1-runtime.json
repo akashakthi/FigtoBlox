@@ -5,6 +5,8 @@
     "bridge-local/server.mjs",
     "bridge-local/figma-sessions.mjs",
     "bridge-local/artwork.mjs",
+    "bridge-local/advanced.mjs",
+    "bridge-local/AdvancedRuntime.luau",
     "bridge-local/handoff.mjs"
   ],
   "connector": [

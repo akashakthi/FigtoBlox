@@ -1,10 +1,10 @@
 # FigtoBlox Design Suite — implementation master plan
 
-**Status** P7.1–P7.5 implemented. The [teammate walkthrough](PHASE7.md#first-project-and-deliberate-warning) is pending. Phase 6 complete for local setup and preview. Host coverage is listed in the [compatibility table](clients/COMPATIBILITY.md). P5.6 remains preview only. Phase 4 verified in DummyUI and local tests. P3.5 awaits a clean Figma duplicate · **Audience** designers, game developers, AI integrators and maintainers
+**Status** [P8.1–P8.6](PHASE8.md) implemented and tested locally. Advanced ZIP modules remain experimental pending live acceptance. P7.1–P7.5 implemented. The [teammate walkthrough](PHASE7.md#first-project-and-deliberate-warning) is pending. Phase 6 complete for local setup and preview. Host coverage is listed in the [compatibility table](clients/COMPATIBILITY.md). P5.6 remains preview only. Phase 4 verified in DummyUI and local tests. P3.5 awaits a clean Figma duplicate · **Audience** designers, game developers, AI integrators and maintainers
 
 **Repository** [akashakthi/FigtoBlox](https://github.com/akashakthi/FigtoBlox) · **Starting point** local 1.2 documentation and working tree
 
-**Next task** Phase 7 teammate walkthrough and P9.1 internal pilot · [Phase 7 work log](PHASE7.md) · P3.5 and P5.6 remain open.
+**Next task** Live acceptance for Phase 8 and P9.1 internal pilot · [Phase 8 evidence](PHASE8.md) · Previous live checks remain open.
 
 A teammate should be able to start with a game idea or an existing Figma file, use one AI skill to explore layouts, choose a direction, build an editable interface, and verify it in Roblox Studio. A designer who only needs a brief, concept review or prototype should be able to stop there.
 
@@ -513,14 +513,16 @@ node mcp-server/probe.mjs --figma --document "<documentKey>" --session "<session
 
 **Goal** Reduce repetitive developer work without silently changing runtime behavior. Treat each item as a separately versioned, opt-in capability.
 
-- [ ] **P8.1 Publish a compatibility table.** For every feature classify native conversion, raster fallback, metadata only, adapter required or unsupported. Cover variables, styles, variants, layout, fonts, masks, scrolling, interactions and motion. Link to source and fixtures.
-- [ ] **P8.2 Prototype token export.** Map supported primitive and semantic types into an optional Luau theme module. Define alias resolution, modes, stable names, missing values, collisions and upgrade behavior. Compare output against fixtures and test a round trip through a sample component.
-- [ ] **P8.3 Map component states.** Start with a single button family. Define default, focus, press, disabled, selected and pending behavior. Test actual input blocking, cancellation and focus restoration. Keep generated presentation code separate from developer-owned scripts.
-- [ ] **P8.4 Map prototype actions.** Start with open, close, tab and back. Define supported triggers, transitions, scroll retention and unsupported reaction reporting. Add an explicit handoff for custom gameplay actions. Purchases, rewards, ownership and persistence remain with existing game systems.
-- [ ] **P8.5 Validate responsive and motion behavior.** Compare Scale/Fit, Design, Constraints and Offset. Document measured Hug versus dynamic sizing. Test rapid interruption, reduced motion, idle cleanup and input changes. Require explicit device layouts where reflow is necessary.
-- [ ] **P8.6 Preserve compatibility.** Version the blueprint and runtime where needed. Test old fixtures, repeat imports, stable identities, developer children, Undo, rollback, asset mapping and unsupported-version messages.
+- [x] **P8.1 Publish a compatibility table.** For every feature classify native conversion, raster fallback, metadata only, adapter required or unsupported. Cover variables, styles, variants, layout, fonts, masks, scrolling, interactions and motion. Link to source and fixtures.
+- [x] **P8.2 Prototype token export.** Map supported primitive and semantic types into an optional Luau theme module. Define alias resolution, modes, stable names, missing values, collisions and upgrade behavior. Compare output against fixtures and test a round trip through a sample component.
+- [x] **P8.3 Map component states.** Start with a single button family. Define default, focus, press, disabled, selected and pending behavior. Test actual input blocking, cancellation and focus restoration. Keep generated presentation code separate from developer-owned scripts.
+- [x] **P8.4 Map prototype actions.** Start with open, close, tab and back. Define supported triggers, transitions, scroll retention and unsupported reaction reporting. Add an explicit handoff for custom gameplay actions. Purchases, rewards, ownership and persistence remain with existing game systems.
+- [x] **P8.5 Validate responsive and motion behavior.** Compare Scale/Fit, Design, Constraints and Offset. Document measured Hug versus dynamic sizing. Test rapid interruption, reduced motion, idle cleanup and input changes. Require explicit device layouts where reflow is necessary.
+- [x] **P8.6 Preserve compatibility.** Version the blueprint and runtime where needed. Test old fixtures, repeat imports, stable identities, developer children, Undo, rollback, asset mapping and unsupported-version messages.
 
 **Exit** Each released mapping has a documented input, expected output, fallback, migration strategy and live evidence. Do not describe general Figma prototype compilation or automatic mobile reflow as supported based on one fixture.
+
+- [ ] **Live acceptance before release.** Record a real Figma export and permitted Studio import, Play, device, reimport and Undo evidence for each proposed mapping. Local simulations cover only the experimental implementation.
 
 ## Phase 9 — validate with teammates and release on GitHub
 

@@ -103,6 +103,8 @@ These captures come from [06 Hi-Fi in DummyUI](https://www.figma.com/design/pwcW
 
 ## Prepare an editable handoff
 
+For an optional local experiment, open **Review → Advanced ZIP**, select a theme snapshot, Button/Primary states or panel navigation, then choose **Export ZIP**. Inspect `advanced/report.json` before adding the modules to your project. All three options start off. See the [conversion compatibility table and setup](docs/PHASE8.md) for supported bindings, fallbacks and pending live tests.
+
 Use descriptive names and keep text and controls separate from artwork. For example, use `Equip_button`, `Equipment_panel`, `Close_button_close`, `Items_scroll`, `ItemCards_grid` and `Artwork_img`. Keep the image tag on artwork only. A parent tagged for baking can flatten controls. Inspect the blueprint before sending. See [export review](docs/QUALITY_REVIEW_GUIDE.md) and [responsive layout and motion](docs/RESPONSIVE_MOTION_GUIDE.md).
 
 The example uses simulated outcomes. Your game still owns inventory, rewards, transactions and persistence. Preview, importer acknowledgement and a successful Play test are separate checks.

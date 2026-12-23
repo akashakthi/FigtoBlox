@@ -14,7 +14,8 @@ const exportPolicy = fs.readFileSync(path.join(sharedDir, "export-policy.cjs"), 
 const fidelity = fs.readFileSync(path.join(__dirname, "src", "fidelity.js"), "utf8");
 const panelCore = fs.readFileSync(path.join(__dirname, 'src', 'panel-core.js'), 'utf8');
 const sandbox = fs.readFileSync(path.join(__dirname, 'src', 'panel-sandbox.js'), 'utf8');
-fs.writeFileSync(distFile, panelCore + "\n" + sandbox + "\n" + core + "\n" + exportPolicy + "\n" + fidelity + "\n" + fs.readFileSync(srcFile, "utf8"));
+const advanced = fs.readFileSync(path.join(__dirname, "src", "advanced.js"), "utf8");
+fs.writeFileSync(distFile, advanced + "\n" + panelCore + "\n" + sandbox + "\n" + core + "\n" + exportPolicy + "\n" + fidelity + "\n" + fs.readFileSync(srcFile, "utf8"));
 let html = fs.readFileSync(path.join(__dirname, "ui.html"), "utf8");
 html = html.replace("<!-- FTB_MOTION_CORE -->", "<script>\n" + core + "\n</script>");
 html = html.replace('<!-- FTB_REVIEW_CORE -->','<script>\n'+fs.readFileSync(path.join(sharedDir,'review-core.cjs'),'utf8')+'\n</script>');

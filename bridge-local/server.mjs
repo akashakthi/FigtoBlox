@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { FigmaSessions } from "./figma-sessions.mjs";
 import { processArtwork } from "./artwork.mjs";
-import { makeHandoff } from "./handoff.mjs";
+import { makeHandoff, checkVersions } from "./handoff.mjs";
 import Review from '../shared/review-core.cjs';
 
 
@@ -497,7 +497,13 @@ const server = http.createServer(async (req, res) => {
     if(req.method === "POST" && pathname === "/api/handoff") {
       const body=await readJsonBody(req);
       if(!body.blueprint?.root||!body.blueprint?.canvas)return sendJson(res,400,{error:"Blueprint required"});
-      const bytes=makeHandoff(body.blueprint,body.images);
+      let bytes;
+      try { bytes=makeHandoff(body.blueprint,body.images,body.advanced); }
+      catch(error){return sendJson(res,400,{error:error.message});}
+      if(body.advanced){
+        res.setHeader("X-FigtoBlox-Advanced","1");
+        res.setHeader("Access-Control-Expose-Headers","X-FigtoBlox-Advanced");
+      }
       res.writeHead(200,{"Content-Type":"application/zip","Content-Disposition":"attachment; filename=FigtoBlox-handoff.zip"});res.end(Buffer.from(bytes));return;
     }
     // Read-only source review: no uploads, queues or Studio changes.
@@ -505,6 +511,7 @@ const server = http.createServer(async (req, res) => {
       const {blueprint}=await readJsonBody(req);
       try{
         if(!blueprint?.canvas||!blueprint?.documentKey)throw Error('Review needs canvas and document identity');
+        checkVersions(blueprint);
         Review.index(blueprint);
         const rootId=blueprint.root.attributes.FigmaNodeId;
         const previous=[...blueprintsByTransfer.values()].filter(e=>e.blueprint.documentKey===blueprint.documentKey&&e.blueprint.root?.attributes?.FigmaNodeId===rootId).sort((a,b)=>b.seq-a.seq)[0];
@@ -529,6 +536,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: "Blueprint tidak valid (root/canvas wajib ada)." });
       }
 
+      try {checkVersions(bp);} catch(error){return sendJson(res,400,{error:error.message});}
       bp.warnings = Array.isArray(bp.warnings) ? bp.warnings : [];
       const images = body.images && typeof body.images === "object" ? body.images : {};
       const resolvedMap = {};

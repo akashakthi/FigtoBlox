@@ -46,9 +46,11 @@ const inspectCode = `return {
 };`;
 
 function validateBlueprint(blueprint) {
+  for (const key of ["schemaVersion", "motionVersion"]) {
+    if (blueprint?.[key] !== undefined && blueprint[key] !== 1)
+      throw new Error("Unsupported " + key + ". Update FigtoBlox or re-export version 1.");
+  }
   if (!validBlueprint(blueprint)) throw new Error("Invalid blueprint: " + ajv.errorsText(validBlueprint.errors));
-  if (blueprint.schemaVersion !== undefined && blueprint.schemaVersion !== 1) throw new Error("Unsupported schemaVersion; expected 1");
-  if (blueprint.motionVersion !== undefined && blueprint.motionVersion !== 1) throw new Error("Unsupported motionVersion");
   const ids = new Set(), grouped = new Map();
   const walk = n => { if (n.attributes?.FigmaNodeId) ids.add(n.attributes.FigmaNodeId); (n.children || []).forEach(walk); }; walk(blueprint.root);
   for (const m of blueprint.motions || []) {

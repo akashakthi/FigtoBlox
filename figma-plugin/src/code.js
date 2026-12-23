@@ -1046,6 +1046,7 @@ figma.ui.onmessage = async (msg) => {
   } else if (msg.type === "OPEN_RESOURCE_LIBRARY") {
     figma.openExternal("https://ui-resources.com/");
   } else if (msg.type === "EXPORT_FOR_BRIDGE" || msg.type === "EXPORT_FOR_JSON" || msg.type === "EXPORT_HANDOFF") {
+    const source = msg.type === "EXPORT_HANDOFF" && msg.advanced && figma.currentPage.selection[0];
     const res = await buildBlueprintFromSelection({
       mode: msg.mode || "hybrid",
       sizingMode: msg.sizingMode || exportSizingMode,
@@ -1053,6 +1054,17 @@ figma.ui.onmessage = async (msg) => {
       exportImages: msg.type !== "EXPORT_FOR_JSON",
       exportScale: msg.exportScale || 2,
     });
+    if (source && res.ok) {
+      try {
+        if (source.id !== res.stats.rootId) throw Error("Select one export root and retry.");
+        res.advanced = await FTBAdvanced.collect(source, res.blueprint, msg.advanced, figma.variables);
+        if (figma.currentPage.selection.length !== 1 || figma.currentPage.selection[0].id !== source.id)
+          throw Error("Selection changed. Retry ZIP export.");
+      } catch (err) {
+        figma.ui.postMessage({type:"HANDOFF_PAYLOAD_READY", bridgeGeneration:msg.bridgeGeneration, ok:false, error:String(err)});
+        return;
+      }
+    }
     figma.ui.postMessage({
       type: msg.type === "EXPORT_HANDOFF" ? "HANDOFF_PAYLOAD_READY" : msg.type === "EXPORT_FOR_BRIDGE" ? "BRIDGE_PAYLOAD_READY" : "JSON_PAYLOAD_READY",
       bridgeGeneration:msg.bridgeGeneration,

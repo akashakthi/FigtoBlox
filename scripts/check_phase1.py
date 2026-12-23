@@ -38,7 +38,7 @@ def check_links(root, tracked):
     files = [root / "README.md", *root.glob("skills/**/*.md"), *root.glob("templates/figma-starter/*.md")]
     files.extend(root / "docs" / name for name in (
         "MCP_CONNECTOR.md", "FIGTOBLOX_UI_MASTER_PLAN.md", "MAINTAINED_PATHS.md",
-        "DISTRIBUTION_REVIEW.md", "START_HERE.md", "RELEASE_INVENTORY.md", "PHASE6.md", "PHASE7.md", "QUALITY_REVIEW_GUIDE.md"))
+        "DISTRIBUTION_REVIEW.md", "START_HERE.md", "RELEASE_INVENTORY.md", "PHASE6.md", "PHASE7.md", "PHASE8.md", "QUALITY_REVIEW_GUIDE.md"))
     files.extend(root.glob("docs/clients/*.md"))
     files.extend(root.glob("docs/examples/*.md"))
     count = 0
@@ -60,7 +60,7 @@ def copy_runtime(root, dest):
             file = root / name
             require(file.is_file() and file.resolve().is_relative_to(root)
                     and file.resolve().relative_to(root).as_posix() == name
-                    and file.suffix in {".mjs", ".cjs", ".json"}
+                    and (file.suffix in {".mjs", ".cjs", ".json"} or name == "bridge-local/AdvancedRuntime.luau")
                     and file.parts[len(root.parts)] in {"bridge-local", "mcp-server", "schema", "shared", "fixtures"}
                     and not (dest / name).exists(), f"Unexpected runtime path: {name}")
             require(not re.search(r"(?i)[a-z]:[\\/]users[\\/]|/(?:home|Users)/", file.read_text(encoding="utf8")),
@@ -134,7 +134,8 @@ def validate(worktree):
         if worktree:
             changes = git("diff", "--name-only", revision, "--", *paths)
             changes += git("ls-files", "--others", "--exclude-standard", "--", "docs", "skills", "templates/figma-starter",
-                           "scripts/*.py", "figma-plugin/src/*.js", "shared/*.cjs", "mcp-server/*.mjs", "mcp-server/test/*.mjs")
+                           "scripts/*.py", "figma-plugin/src/*.js", "shared/*.cjs", "mcp-server/*.mjs", "mcp-server/test/*.mjs",
+                           "bridge-local/*.mjs", "bridge-local/AdvancedRuntime.luau")
             for name in changes:
                 src = ROOT / name
                 require(src.is_file() and not src.is_symlink() and src.resolve().is_relative_to(ROOT)

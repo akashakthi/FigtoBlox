@@ -12,6 +12,7 @@
     },
     "schemaVersion": {
       "type": "integer",
+      "const": 1,
       "default": 1
     },
     "importPolicy": {"type":"string","enum":["merge","keepBoth","replace","cancel"]},

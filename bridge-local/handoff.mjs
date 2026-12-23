@@ -1,8 +1,17 @@
 import {zipSync,strToU8} from 'fflate';
 import Review from '../shared/review-core.cjs';
 import {processArtwork} from './artwork.mjs';
-export function makeHandoff(blueprint,images={}) {
+import {advancedFiles} from './advanced.mjs';
+export function checkVersions(blueprint) {
+  for(const key of ['schemaVersion','motionVersion']) {
+    if(blueprint[key]!==undefined && blueprint[key]!==1)
+      throw Error('Unsupported '+key+'. Update FigtoBlox or re-export version 1.');
+  }
+}
+export function makeHandoff(blueprint,images={},advanced) {
+  checkVersions(blueprint);
   const files={},manifest=[];
+  if(advanced) Object.assign(files,advancedFiles(advanced));
   for(const [key,image]of Object.entries(images)){
     if(!image?.base64)continue;
     const rendered=processArtwork(Buffer.from(image.base64,'base64'),image);

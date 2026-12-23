@@ -3,6 +3,12 @@ local classes={Frame=true,ScrollingFrame=true,CanvasGroup=true,TextLabel=true,Te
 local modifiers={UICorner=true,UIStroke=true,UIGradient=true,UIAspectRatioConstraint=true,UIListLayout=true,UIGridLayout=true,UIPadding=true,UIFlexItem=true,UIShadow=true}
 local function finite(n)return type(n)=="number" and n==n and math.abs(n)<1e8 end
 function Contract.Validate(bp)
+	if type(bp) ~= "table" then return false,"Expected a blueprint table" end
+	for _, field in ipairs({"schemaVersion","motionVersion"}) do
+		if bp[field] ~= nil and bp[field] ~= 1 then
+			return false,"Unsupported "..field..". Update FigtoBlox or re-export version 1."
+		end
+	end
 	if bp.importPolicy and not ({merge=true,replace=true,keepBoth=true,cancel=true})[bp.importPolicy]then return false,"Unknown import policy" end
 	local ids,count={},0
 	local function walk(n)
