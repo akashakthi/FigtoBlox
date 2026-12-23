@@ -9,7 +9,25 @@
     if(!bp){el('reviewSummary').textContent='Pilih frame untuk review.';return;}
     try{
       const appearance=R.appearance(bp);el('reviewSummary').textContent=`${appearance.native} native · ${appearance.artwork} artwork · ${appearance.warnings.length} warning. Native tetap editable; PNG mempertahankan artwork, bukan kontrol di dalamnya.`;
-      for(const d of appearance.decisions.slice(0,60))line(el('reviewDecisions'),`${d.name}: ${d.decision==='artwork'?'PNG artwork':'Native editable'} (${d.override})`,d.id);
+      const warnings=appearance.warnings.filter(w=>/EFFECT|APPEARANCE|FLATTEN|SHADOW|BLUR|GRADIENT|RASTER/.test(w.code));
+      for(const warning of warnings)line(el('reviewDecisions'),warning.code+' · '+warning.detail,warning.nodeId);
+      const group=document.createElement('details'), title=document.createElement('summary');
+      title.textContent='Expected classes and artwork · '+appearance.decisions.length;
+      group.append(title);
+      el('reviewDecisions').append(group);
+      let cursor=0;
+      function page(){
+        for(const d of appearance.decisions.slice(cursor,cursor+40))
+          line(group,d.name+' → '+d.className+' · '+(d.decision==='artwork'?'PNG artwork':'Native editable')+' ('+d.override+')',d.id);
+        cursor+=40;
+        if(cursor<appearance.decisions.length){
+          const next=document.createElement('button');
+          next.textContent='Show more';
+          next.onclick=()=>{next.remove();page();};
+          group.append(next);
+        }
+      }
+      page();
       const check=R.responsive(bp);for(const e of check.estimates)line(el('responsiveList'),`${e.viewport.join(' × ')} → skala ${e.scale.toFixed(2)}, root ${e.rootSize.map(Math.round).join(' × ')}`);
       for(const issue of check.issues.slice(0,40))line(el('responsiveList'),`${issue.viewport.join('×')} · ${issue.name}: ${issue.detail}`,issue.nodeId);
       if(!check.issues.length)line(el('responsiveList'),'Tidak ada risiko ukuran pada estimasi ini. Ini bukan bukti visual/Play.');
@@ -25,7 +43,7 @@
       const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||'Review belum tersedia. Restart bridge versi terbaru.');
       if(revision!==reviewRevision)return;
       const d=data.diff;el('changeList').replaceChildren();el('changeSummary').textContent=`${d.added.length} added · ${d.changed.length} changed · ${d.removed.length} removed. ${data.previous?'Baseline rev '+data.previous.rev+' ('+data.previous.status+').':'Belum ada ekspor sebelumnya.'}`;
-      for(const [kind,list]of [['ADD',d.added],['CHANGE',d.changed],['REMOVE',d.removed]])for(const n of list.slice(0,30))line(el('changeList'),`${kind} ${n.name}${n.fields?' · '+n.fields.join(', '):''}`,kind==='REMOVE'?null:n.id);
+      for(const [kind,list]of [['ADD',d.added],['CHANGE',d.changed],['REMOVE',d.removed]])for(const n of list.slice(0,30))line(el('changeList'),`${kind} ${n.name}${n.fields?' · '+n.fields.join(', '):''}${n.propertyKeys?.length?' · '+n.propertyKeys.join(', '):''}${n.previousClass!==n.expectedClass?' · '+n.previousClass+' → '+n.expectedClass:''}`,kind==='REMOVE'?null:n.id);
       if(d.settings.length)line(el('changeList'),'Settings/motion: '+d.settings.join(', '));
     }catch(error){if(revision===reviewRevision)el('changeSummary').textContent=error.message;}
   }
@@ -37,6 +55,7 @@
       const data=await response.json();if(current!==transfer)return;
       if(!response.ok||!data.ok)throw Error(data.error||'Receipt tidak tersedia');
       liveRevText.textContent=`Rev #${current.rev} · ${data.status==='applied'?'Applied oleh Studio':data.status==='failed'?'Import gagal':data.status==='superseded'?'Digantikan ekspor baru':'Menunggu Studio'}`;
+      window.FTBPanel?.receipt(data.status,current.rev);
       if(data.status==='failed')setStatus('Studio gagal import: '+(data.error||'lihat Output Studio'),'var(--err)');
       if(data.status!=='pending')transfer=null;
     }catch(error){if(current===transfer)liveRevText.textContent=`Rev #${current.rev} · Receipt belum terverifikasi (${error.message})`;}
@@ -54,5 +73,5 @@
   el('bridgeReconnect').addEventListener('click',()=>{receiptAttempts=0;});
   window.addEventListener('message',event=>{const msg=event.data?.pluginMessage;if(msg?.type==='SELECTION_PREVIEW')render(msg.ok?msg.blueprint:null);});
   setInterval(pollReceipt,1500);
-  window.FigtoBloxReviewUI={render,review,trackTransfer:data=>{if(data.transferId&&data.seq){transfer={transferId:data.transferId,seq:data.seq,rev:data.rev};receiptAttempts=0;pollReceipt();}}};
+  window.FigtoBloxReviewUI={render,review,trackTransfer:data=>{if(data.transferId&&data.seq){window.FTBPanel?.receipt('pending',data.rev);transfer={transferId:data.transferId,seq:data.seq,rev:data.rev};receiptAttempts=0;pollReceipt();}}};
 })();

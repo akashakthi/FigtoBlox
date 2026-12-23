@@ -1,3 +1,325 @@
+/* Pure rules shared by the Figma sandbox, panel and offline fixtures. */
+var FTBGuide = (() => {
+  const version = v => /^\d+\.\d+\.\d+$/.test(v) ? v : 'unknown';
+  function connection(state, doc, redact = false) {
+    const p = state.panel;
+    const exact = !!(p && doc && p.sessionId === doc.sessionId && p.documentKey === doc.documentKey);
+    const devices = exact ? p.receivers || [] : [];
+    const ready = devices.filter(d => d.ready).length;
+    const missing = ['fflate','pngjs','sdk','ajv'].filter(k => version(p?.dependencies?.[k]) === 'unknown');
+    const registered = state.enabled && state.polled && exact;
+    const identity = registered && !redact ? ' · '+doc.fileName+' / …'+doc.sessionId.slice(-8) : '';
+    const receiver = devices.map(d => (redact ? '' : 'Place '+(d.placeId || '?')+' · …'+String(d.receiverId).slice(-8)+' · ')+
+      'Importer '+version(d.version)+(d.ready?' · ready':' · unavailable')).join('\n');
+    const rows = [
+      ['Exporter',version(state.exporter)],
+      ['Bridge',!state.enabled?'Off':state.service?'Online · '+version(state.service.version):'Unavailable'],
+      ['Local tools',exact?'Node '+version(p.node)+' · MCP '+version(p.connector):'Unknown'],
+      ['Dependencies',!exact?'Unknown':missing.length?'Missing '+missing.join(', '):Number(p.node?.split('.')[0])>=20?'Packages present':'Check Node 20+'],
+      ['Document',registered?'Registered'+identity:!state.enabled?'Off':state.polled?'Unverified':'Waiting for poll'],
+      ['Last poll',state.at || 'None'],
+      ['AI roundtrip',state.last || 'No acknowledged request'],
+      ['Studio',receiver || (registered?'No online receiver':'Unknown')],
+      ['Last receipt',state.receipt || 'No transfer in this panel']
+    ];
+    const advice = !state.enabled ? 'Turn Bridge on to connect. Local preview still works.' :
+      !state.service ? 'Start the local bridge once, then reconnect.' :
+      !registered ? 'Reopen this file’s exporter and reconnect. Restart an older bridge to load panel diagnostics.' :
+      missing.length || !(Number(p.node?.split('.')[0])>=20) ? 'Check Node 20+ and run setup doctor for the active client.' :
+      p.sameName>1 ? 'Several files have this name. Match the exact session in the document list.' :
+      !ready ? 'Figma preview is available. For Studio, check Edit mode, HTTP permissions, Live Sync and Auto-Sync.' :
+      ready>1 ? 'Several receivers are ready. Match the receiver ID before any transfer.' :
+      'Verify the selected frame in Tree. Check warnings before sending.';
+    return {rows,advice};
+  }
+
+  const known = new Set(('button btn img bake raster image scroll textbox input grid list exclude ignore gray uilist uigrid '+
+    'scrollingframe scrollx scrolly imagebutton imagelabel textbutton viewportframe vpf canvasgroup canvas panel modal close exit tab '+
+    'open toggle bind hover press active disabled 3d tilt shiny glint spin float pop pulse gleam billboard surface prompt').split(' '));
+  function solid(n){
+    if(!Array.isArray(n?.fills) || n.fills.length!==1) return null;
+    const f=n.fills[0];
+    return f.type==='SOLID' && f.visible!==false && (f.opacity??1)===1 && (n.opacity??1)===1 ? f : null;
+  }
+  function luminance(rgb){
+    const c=[rgb.r,rgb.g,rgb.b].map(v=>v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4));
+    return c[0]*0.2126+c[1]*0.7152+c[2]*0.0722;
+  }
+  function lint(root, bp, missingMasters = new Set()){
+    const issues=[], byId=new Map();
+    function index(n){
+      if(!n)return;
+      byId.set(n.attributes?.FigmaNodeId,n);
+      for(const c of n.children||[])index(c);
+    }
+    index(bp?.root);
+    function walk(n,parent,insideBake){
+      if(!n || n.visible===false)return;
+      const name=String(n.name||''), out=byId.get(n.id);
+      const addIssue=(code,message,suggestion=false,fix=null)=>{
+        issues.push({id:n.id,name,code,message,suggestion,fix});
+      };
+      const children=Array.from(n.children||[]).filter(c=>c.visible!==false);
+      const isButton=/Button$/.test(out?.className||'') || /_(?:btn|button|imagebutton|textbutton)\b(?=_|$)|_(?:button|btn)_/i.test(name);
+      if(!name.trim() || /^(?:frame|group|rectangle|layer|text|component|instance|vector)(?:\s*\d+)?$/i.test(name)){
+        const candidate=(n.type==='TEXT'?'Label':isButton?'Action':'Section')+' '+String(n.id).replace(/[^a-z0-9]+/gi,'-');
+        addIssue('GENERIC_NAME','Use a name that explains the layer’s job.',true,candidate);
+      }
+      const names=new Set();
+      for(const c of children){
+        if(names.has(c.name)) issues.push({id:c.id,name:c.name,code:'DUPLICATE_NAME',message:'Repeated sibling name in '+name+'. Use distinct role names.'});
+        names.add(c.name);
+      }
+      for(const part of name.split('_').slice(1)){
+        const [tag,arg]=part.toLowerCase().split(':');
+        if(!known.has(tag))addIssue('UNKNOWN_TAG','_'+tag+' has no exporter rule. Check spelling or use spaces for ordinary words.',true);
+        if(['open','toggle','bind'].includes(tag)&&!arg)addIssue('MISSING_PROPERTY','Give _'+tag+' an explicit :target or :binding.');
+      }
+      if(n.type==='TEXT' && !String(n.characters||'').trim())addIssue('EMPTY_LABEL','Add copy or bind the empty label.',true);
+      if(n.type==='INSTANCE' && missingMasters.has(n.id))addIssue('MISSING_COMPONENT','Source component unavailable. Check library access and relink the instance.');
+      if(n.type==='FRAME' && (n.getPluginData?.('figtoblox_instance_source') || n.detachedInfo))
+        addIssue('DETACHED_INSTANCE','A former instance is now a frame. Compare to the main component and restore the instance if appropriate.',true);
+      if(n.type==='COMPONENT_SET'){
+        const states=children.map(c=>c.name.toLowerCase()).join(' ');
+        const missing=['default','hover','press','focus','disabled'].filter(s=>!states.includes(s));
+        if(missing.length && /button|action/i.test(name))addIssue('MISSING_STATES','Review missing variants · '+missing.join(', '),true);
+      }
+      const fg=solid(n), bg=solid(parent);
+      if(fg && !n.fillStyleId && !fg.boundVariables?.color && !n.boundVariables?.fills?.length)
+        addIssue('LOCAL_COLOR','Consider a shared paint style or a color variable.',true);
+      if(n.type==='TEXT' && fg && bg){
+        const a=luminance(fg.color), b=luminance(bg.color);
+        const ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+        if(ratio<(typeof n.fontSize==='number' && n.fontSize>=24?3:4.5))
+          addIssue('CONTRAST','Estimated '+ratio.toFixed(2)+':1 on the parent fill. Check the actual backdrop and increase contrast.',true);
+      }
+      if(n.hasMissingFont)addIssue('MISSING_FONT','Install the missing font or choose an available family.');
+      if(n.isTruncated===true)addIssue('TRUNCATED','Figma reports truncated text. Expand the text box or shorten the copy.');
+      if(isButton && (n.width<44||n.height<44))addIssue('SMALL_TARGET','Check touch input. Target is '+Math.round(n.width)+' × '+Math.round(n.height)+' design units.',true);
+      if(insideBake && (isButton||n.reactions?.length))addIssue('BAKED_CONTROL','Move this control outside '+insideBake+' or bake only its decoration.');
+      if(n.layoutMode && n.layoutMode!=='NONE' && [n.itemSpacing,n.paddingTop,n.paddingLeft,n.paddingRight,n.paddingBottom]
+        .some(v=>typeof v==='number' && v>=0 && v%4!==0))addIssue('SPACING','Check padding and gaps against your spacing scale. This check suggests multiples of four.',true);
+      if((/_((ui)?grid)\b/i.test(name)||n.layoutMode==='GRID') && children.some(c=>Math.abs(c.width-children[0].width)>1 || Math.abs(c.height-children[0].height)>1))
+        addIssue('IRREGULAR_GRID','Cells have different sizes. Normalize cells or review the free-position fallback.');
+      if(parent && !n.rotation && !parent.rotation){
+        const scroll=byId.get(parent.id)?.className==='ScrollingFrame'||/_scroll/i.test(parent.name)||/^(VERTICAL|HORIZONTAL|BOTH)/.test(parent.overflowDirection);
+        const axis=/_scrollx/i.test(parent.name)?'HORIZONTAL':/^HORIZONTAL/.test(parent.overflowDirection)?'HORIZONTAL':
+          /^BOTH/.test(parent.overflowDirection)?'BOTH':'VERTICAL';
+        const horizontal=n.x<-.5||n.x+n.width>parent.width+.5;
+        const vertical=n.y<-.5||n.y+n.height>parent.height+.5;
+        if(scroll && (n.x<-.5||n.y<-.5||(axis==='VERTICAL'&&horizontal)||(axis==='HORIZONTAL'&&vertical)))
+          addIssue('SCROLL_ITEM','Item extends outside the reachable axis. Check padding, canvas and scroll direction.');
+        if(!scroll && parent.clipsContent && (horizontal||vertical))
+          addIssue('CLIPPED','Layer extends beyond the clipping frame '+parent.name+'. Check size, wrapping and alignment.');
+      }
+      const bake=out?.attributes?.FTB_ExportDecision==='artwork'||/_(bake|img|image|raster)\b/i.test(name);
+      for(const c of children)walk(c,n,insideBake||(bake?name:''));
+    }
+    walk(root,null,'');
+    for(const w of bp?.warnings||[]) if(w.code==='FONT_FALLBACK')
+      issues.push({id:w.nodeId||root.id,name:byId.get(w.nodeId)?.name||root.name,code:w.code,message:w.detail+' Check line wraps after substitution.'});
+    return issues;
+  }
+
+  return {connection, lint};
+})();
+
+// Plans are scoped to the current page and the exact reviewed options.
+const guideKey = 'figtoblox_starter_v1';
+const guideFonts = [{family:'Inter',style:'Regular'},{family:'Inter',style:'Bold'}];
+let pendingStarter = null;
+function guidePlan(input, api) {
+  if (!['Settings','Inventory'].includes(input.sample)) throw Error('Choose a sample.');
+  const page = input.page ? api.root.children.find(p=>p.getPluginData(guideKey)==='starter') : api.currentPage;
+  const all = page ? page.children : [];
+  const specs = [
+    ...(input.cover ? [['cover','00 · Cover',600,300]] : []),
+    ['foundations','04 · Foundations',600,300],
+    ['action','Primary_button',196,52],
+    [input.sample,input.sample+'_panel',600,360],
+    ...(input.devices ? [['mobile','Phone · Landscape',844,390],['desktop','Desktop',1440,900],['console','Console',1920,1080]] : [])
+  ];
+  // A name match without ownership is never sufficient to reuse or replace a user's work.
+  const items = specs.map(([key,name,w,h])=>{
+    const matches = all.filter(n=>n.getPluginData(guideKey)===key);
+    if (matches.length>1) throw Error('Several generated copies of '+name+'. Resolve duplicates before continuing.');
+    const existing=matches[0];
+    if (existing && key==='action' && existing.type!=='COMPONENT') throw Error('Restore the original button component first.');
+    if (!existing && all.some(n=>n.name===name)) throw Error(name+' already exists. Choose a dedicated page or rename the conflict.');
+    return {key,name,w,h,existing:existing?.id || null};
+  });
+  const target=page?.name || 'FigtoBlox · Starter';
+  if (!page && api.root.children.some(p=>p.name===target)) throw Error('A page already uses the starter name. Use the current page instead.');
+  return {source:api.currentPage.id,pageId:page?.id||null,target,items};
+}
+
+async function runStarter(msg,api) {
+  const input=msg.options;
+  const destination=input.page ? api.root.children.find(p=>p.getPluginData(guideKey)==='starter') : api.currentPage;
+  if(destination && destination!==api.currentPage) await destination.loadAsync();
+  const plan=guidePlan(input,api);
+  const signature=JSON.stringify([plan,input]);
+  if(msg.type==='GUIDE_PLAN'){
+    pendingStarter=signature;
+    return plan;
+  }
+  if(!pendingStarter || pendingStarter!==signature) throw Error('The page or options changed. Preview again.');
+  pendingStarter=null;
+  const todo=plan.items.filter(s=>!s.existing);
+  if(!todo.length) return plan;
+  await Promise.all(guideFonts.map(f=>api.loadFontAsync(f)));
+  if(JSON.stringify([guidePlan(input,api),input])!==signature)throw Error('The page changed. Preview again.');
+  const created=[];
+  const keep=node=>{created.push(node); return node;};
+  const paint=hex=>[{type:'SOLID',color:{r:((hex>>16)&255)/255,g:((hex>>8)&255)/255,b:(hex&255)/255}}];
+  const ink=0x17243c, paper=0xf3f6fb, gold=0xffda38, blue=0x2975e0;
+  function place(parent,node,name,x,y,w,h,fill){
+    parent.appendChild(node);
+    node.name=name; node.x=x; node.y=y;
+    node.resize(w,h); node.fills=paint(fill);
+    return node;
+  }
+  function label(parent,name,content,x,y,size,color=ink){
+    const node=keep(api.createText());
+    parent.appendChild(node);
+    node.name=name;node.fontName=guideFonts[size>=18?1:0];node.fontSize=size;
+    node.characters=content;node.fills=paint(color);node.x=x;node.y=y;
+    return node;
+  }
+  try {
+    const page=destination || keep(api.createPage());
+    if(!destination){page.name=plan.target;page.setPluginData(guideKey,'starter');}
+    let x=page.children.reduce((right,n)=>Math.max(right,n.x+n.width+96),0);
+    let action=page.children.find(n=>n.getPluginData(guideKey)==='action');
+    for(const item of todo){
+      const {key,name,w,h}=item;
+      const node=place(page,keep(key==='action'?api.createComponent():api.createFrame()),name,x,0,w,h,
+        key==='cover'?ink:key==='action'?gold:paper);
+      node.setPluginData(guideKey,key);
+      x+=w+96;
+      if(key==='action'){
+        action=node; label(node,'Label','Continue',56,14,18);
+      }else if(key==='cover'){
+        label(node,'Kicker','FIGTOBLOX    /    FIRST PROJECT',36,36,16,gold);
+        label(node,'Title','Game UI study',36,118,48,0xffffff);
+        label(node,'Brief','Review layout, input and handoff before export.',36,210,18,0xffffff);
+      }else if(key==='foundations'){
+        label(node,'Title','Type & color',32,24,32);
+        label(node,'Body','Inter Regular 16     /     Inter Bold 24     /     Spacing 8, 16, 24',32,84,16);
+        [ink,blue,gold].forEach((color,i)=>{
+          const title=['Ink','Focus','Action'][i];
+          place(node,keep(api.createRectangle()),title,32+i*180,144,160,72,color);
+          label(node,title+' name',title,32+i*180,228,16);
+        });
+      }else if(key===input.sample){
+        label(node,'Title',input.sample,32,24,32);
+        const labels=key==='Settings'?['Music','Graphics','Reduced motion']:['Reef Blade','Patrol Saber','Training scroll'];
+        const values=key==='Settings'?['On','High','Off']:['Selected','Equipped','12 left'];
+        labels.forEach((text,i)=>{
+          const row=place(node,keep(api.createFrame()),text+' row',32,88+i*56,536,48,0xffffff);
+          label(row,'Name',text,16,12,18);
+          label(row,'Value',values[i],416,14,16);
+        });
+        const button=keep(action.createInstance());
+        node.appendChild(button);button.setPluginData?.('figtoblox_instance_source',action.id);button.x=368;button.y=284;
+      }else{
+        const margin=key==='console'?80:32;
+        const safe=place(node,keep(api.createFrame()),'Safe area',margin,margin,w-margin*2,h-margin*2,0xffffff);
+        label(safe,'Input',key==='console'?'Gamepad':key==='mobile'?'Touch':'Mouse & keyboard',24,24,24);
+      }
+    }
+    if(page!==api.currentPage)await api.setCurrentPageAsync(page);
+    const sample=page.children.find(n=>n.getPluginData(guideKey)===input.sample);
+    if(sample){page.selection=[sample];api.viewport.scrollAndZoomIntoView([sample]);}
+    api.commitUndo?.();
+    return plan;
+  } catch(error){
+    for(const node of created.reverse())if(!node.removed)node.remove();
+    throw error;
+  }
+}
+async function guideChecks(root,bp) {
+  const missing=new Set();
+  // Dynamic-page documents require async component lookups. Skip hidden branches.
+  const stack=[root], instances=[];
+  while(stack.length){
+    const n=stack.pop();
+    if(n.visible===false)continue;
+    if(n.type==='INSTANCE' && n.getMainComponentAsync)instances.push(n);
+    for(const c of n.children||[])stack.push(c);
+  }
+  for(let i=0;i<instances.length;i+=16){
+    await Promise.all(instances.slice(i,i+16).map(async n=>{
+      try { if(!await n.getMainComponentAsync())missing.add(n.id); }
+      catch { missing.add(n.id); }
+    }));
+  }
+  return FTBGuide.lint(root,bp,missing);
+}
+function guideValue(node,ctx,key){
+  const t=ctx.trial;
+  return t && t.id===node.id && t.key===key ? t.value : node.getPluginData?.(key);
+}
+
+let pendingFix=null;
+function prepareFix(node,msg,root){
+  let cursor=node;
+  while(cursor && cursor!==root){
+    if(cursor.locked || cursor.type==='INSTANCE')throw Error('Edit the unlocked source component first.');
+    cursor=cursor.parent;
+  }
+  if(!cursor || root.locked || root.type==='INSTANCE'&&node!==root)throw Error('Selection changed or locked. Recheck the source.');
+  let key='figtoblox_override', value=msg.value;
+  if(msg.kind==='rename'){
+    key='name';
+    if(node.name!==msg.original)throw Error('Name changed. Run Checks again.');
+    if(typeof value!=='string' || !value.trim() || value.length>72 || /[_\u0000-\u001f]/.test(value))throw Error('Use 1–72 characters without tags or line breaks.');
+    if(node.parent?.children?.some(n=>n!==node && n.name===value))throw Error('That name already exists.');
+  }else if(msg.kind==='scroll-fix'||msg.kind==='scroll-reset'){
+    key='figtoblox_scroll_fix';
+    const {x,y,width,height,parent:p}=node;
+    if(msg.kind==='scroll-fix'&&!(x>=0 && y>=0 && x<p.width && y<p.height))throw Error('Move this layer inside its parent first.');
+    value=msg.kind==='scroll-reset'?'':JSON.stringify({sourceW:width,sourceH:height,w:Math.min(width,p.width-x),h:Math.min(height,p.height-y)});
+  }else if(msg.kind!=='override'||!['auto','button','image','scroll','textbox','textlabel','frame','canvas','viewport','exclude'].includes(value)){
+    throw Error('Unsupported change.');
+  }
+  const old=key==='name'?node.name:node.getPluginData(key);
+  return {key,value,old,id:node.id,name:node.name,root:root.id};
+}
+
+async function guideFix(msg){
+  const revision=selectionPreviewRevision;
+  const node=await figma.getNodeByIdAsync(msg.nodeId);
+  const root=figma.currentPage.selection[0];
+  if(!node || !root || msg.root!==root.id || msg.revision!==revision)throw Error('Selection changed. Recheck the frame.');
+  const change=prepareFix(node,msg,root);
+  const result=await buildBlueprintFromSelection({mode:exportMode,exportImages:false,trial:change});
+  if(!result.ok && result.excludedNodeId!==root.id)throw Error(result.error);
+  if(revision!==selectionPreviewRevision || root!==figma.currentPage.selection[0] ||
+      JSON.stringify(change)!==JSON.stringify(prepareFix(node,msg,root)))throw Error('Source changed. Preview again.');
+  const ticket=JSON.stringify([revision,change,result.blueprint?.root,result.blueprint?.warnings]);
+  if(msg.type==='GUIDE_FIX_PLAN'){
+    pendingFix=ticket;
+    const stack=result.ok?[result.blueprint.root]:[];
+    let target;
+    while(stack.length){
+      const n=stack.pop();
+      if(n.attributes?.FigmaNodeId===node.id){target=n;break;}
+      for(const c of n.children||[])stack.push(c);
+    }
+    const size=target?.properties?.Size;
+    const effect=target ? target.className+(size?' · '+size.w+' × '+size.h:'') : 'Excluded or inside artwork';
+    const warnings=(result.blueprint?.warnings||[]).filter(w=>w.nodeId===node.id).map(w=>w.detail);
+    return [change.name+' → '+(change.value||'Reset'),effect,...warnings].join('\n');
+  }
+  if(!pendingFix || ticket!==pendingFix)throw Error('Preview changed. Review this fix again.');
+  pendingFix=null;
+  if(change.key==='name')node.name=change.value;
+  else node.setPluginData(change.key,change.value);
+  figma.commitUndo?.();
+  return 'Applied. Use Figma Undo to restore the previous value.';
+}
+
 const FTB_MOTION_PRESETS = {
   "buttonScale": {"label":"Button hover / press","trigger":"hover","durationMs":150,"parameters":{"scaleTo":1.06,"pressScale":0.94}},
   "buttonTilt": {"label":"Button hover tilt","trigger":"hover","durationMs":180,"easing":{"style":"Spring","direction":"Out"},"parameters":{"degrees":-3,"pressDegrees":0}},
@@ -332,7 +654,7 @@ function ftbSizing(node,plan,spec,ctx){
       delete p.CanvasSize;p.AutomaticCanvasSize=plan.scrollAxis;p.FTB_DynamicCanvas=true;
       if(plan.grid){p.FWGridScroll=true;p.FTB_GridAxis=plan.scrollAxis;}
     }
-    const saved=node.getPluginData?.('figtoblox_scroll_fix');
+    const saved=guideValue(node,ctx,'figtoblox_scroll_fix');
     if(saved){try{const fix=JSON.parse(saved);if(fix.sourceW===node.width&&fix.sourceH===node.height){p.Size={w:fix.w,h:fix.h};ftbWarn(ctx,node,'SCROLL_FIX_APPLIED','Exported scroll window is limited to its parent. Reset restores the authored window.',{action:'scroll-reset',severity:'info'});}else ftbWarn(ctx,node,'SCROLL_FIX_STALE','Scroll fix no longer matches the source size. Reset or apply Fix again.',{action:'scroll-reset'});}catch{}}
     if(!saved&&node.parent?.width&&node.parent?.height&&(node.x+node.width>node.parent.width+1||node.y+node.height>node.parent.height+1)&&node.x>=0&&node.y>=0)ftbWarn(ctx,node,'SCROLL_OUTSIDE_PARENT','Scroll window extends past its parent. Fix limits the exported window to the parent bounds.',{action:'scroll-fix'});
   }
@@ -414,7 +736,7 @@ async function ftbConvertChildren(node,ctx){
   return output;
 }
 async function convertNode(node,parent,ctx,zIndex){
-  const parsed=parseLayerTags(node.name,node.getPluginData('figtoblox_override')||'auto');
+  const parsed=parseLayerTags(node.name,guideValue(node,ctx,'figtoblox_override')||'auto');
   if(parsed.tags.exclude){ftbWarn(ctx,node,'EXCLUDED_LAYER','Layer excluded from export. Remove the _exclude/_ignore tag or reset its override to include it.',{severity:'info',...(node.getPluginData('figtoblox_override')==='exclude'?{action:'include-layer'}:{})});return null;}
   let spec=await convertBaseNode(node,parent,ctx,zIndex);
   if(!spec)return null;
@@ -862,8 +1184,9 @@ async function exportArtworkPng(node,settings){
 
 // Convert a single Figma node (recursively) into a Blueprint node spec
 async function convertBaseNode(node, parent, ctx, zIndexCounter) {
-  const overrideMode = node.getPluginData("figtoblox_override") || "auto";
-  const { displayName, tags } = parseLayerTags(node.name, overrideMode);
+  const overrideMode = guideValue(node,ctx,'figtoblox_override') || "auto";
+  const trialName=ctx.trial?.id===node.id && ctx.trial.key==='name' ? ctx.trial.value : node.name;
+  const { displayName, tags } = parseLayerTags(trialName, overrideMode);
   if (FTBExportPolicy.layout(node,tags).scroll) tags.isScroll = true;
   if (overrideMode === "auto" && !tags.isButton && ((node.reactions || []).some(r=>r.trigger?.type==='ON_CLICK') || /(?:^|[ _-])(button|btn|claim|close|submit|confirm|cancel)(?:$|[ _-])/i.test(node.name))) tags.isButton = true;
   const geom = FTBExportPolicy.geometry(node);
@@ -1150,6 +1473,7 @@ async function buildBlueprintFromSelection(options = {}) {
     return { ok: false, error: "Node tujuan tidak ditemukan atau bukan layer visual." };
   }
   const ctx = {
+    trial: options.trial,
     sizingMode,
     layoutPolicy,
     mode: options.mode || "hybrid",
@@ -1350,12 +1674,18 @@ let exportMode = 'hybrid', selectionPreviewRevision = 0;
 async function sendSelectionPreview(mode = exportMode) {
   exportMode = mode;
   const previewRevision = ++selectionPreviewRevision;
+  const selected = figma.currentPage.selection[0];
   let res;
   try { res = await buildBlueprintFromSelection({
     mode,
     sizingMode: exportSizingMode,
     exportImages: false,
   }); } catch(error) { res = {ok:false,error:error.message || String(error)}; }
+  if(previewRevision !== selectionPreviewRevision)return;
+  if (res.ok && selected && selected.id === res.blueprint?.root?.attributes?.FigmaNodeId?.split('::')[0]) {
+    try { res.checks = await guideChecks(selected,res.blueprint); }
+    catch { res.checkError = 'Source checks incomplete. Reselect the frame and try again.'; }
+  }
   if(previewRevision !== selectionPreviewRevision)return;
   figma.ui.postMessage({
     type: "SELECTION_PREVIEW",
@@ -1388,6 +1718,13 @@ figma.on("selectionchange", () => {
 
 figma.ui.onmessage = async (msg) => {
   if (!msg || typeof msg !== "object") return;
+  if (msg.type === 'GUIDE_PLAN' || msg.type === 'GUIDE_APPLY') {
+    const reply={type:'GUIDE_RESULT',id:msg.id,applied:msg.type==='GUIDE_APPLY'};
+    try { reply.plan=await runStarter(msg,figma); }
+    catch (error) { reply.error=String(error.message || error); }
+    figma.ui.postMessage(reply);
+    return;
+  }
 
   if (msg.type === "INIT" || msg.type === "REFRESH_PREVIEW") {
     figma.ui.postMessage({type:'DOCUMENT_CONTEXT',...documentContext()});
@@ -1483,19 +1820,12 @@ figma.ui.onmessage = async (msg) => {
       bridgeGeneration:msg.bridgeGeneration,
       ...res,
     });
-  } else if (msg.type === "SCROLL_FIX") {
-    const node = await figma.getNodeByIdAsync(msg.nodeId);
-    if(node&&node.parent){
-      if(msg.reset)node.setPluginData('figtoblox_scroll_fix','');
-      else node.setPluginData('figtoblox_scroll_fix',JSON.stringify({sourceW:node.width,sourceH:node.height,w:Math.max(1,Math.min(node.width,node.parent.width-node.x)),h:Math.max(1,Math.min(node.height,node.parent.height-node.y))}));
-      await sendSelectionPreview(msg.mode||exportMode);
-    }
-  } else if (msg.type === "SET_LAYER_OVERRIDE") {
-    const node = await figma.getNodeByIdAsync(msg.nodeId);
-    if (node) {
-      node.setPluginData("figtoblox_override", msg.override || "auto");
-      await sendSelectionPreview(msg.mode || exportMode);
-    }
+  } else if (msg.type==='GUIDE_FIX_PLAN'||msg.type==='GUIDE_FIX_APPLY') {
+    const reply={type:'GUIDE_FIX_RESULT',id:msg.id,applied:msg.type==='GUIDE_FIX_APPLY'};
+    try { reply.summary=await guideFix(msg); }
+    catch(error){ reply.error=String(error.message || error); }
+    figma.ui.postMessage(reply);
+    if(reply.applied&&!reply.error)await sendSelectionPreview();
   } else if (msg.type === "SELECT_NODE") {
     const node = await figma.getNodeByIdAsync(msg.nodeId);
     if (node && "x" in node) {

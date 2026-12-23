@@ -130,14 +130,16 @@
     .chip strong { color: var(--text); }
 
     .tabs {
-      display: flex;
+      display: grid;
+      grid-template-columns: repeat(6,minmax(0,1fr));
       background: var(--surface);
       border-bottom: 1px solid var(--stroke);
       padding: 0 10px;
     }
     .tab {
-      padding: 9px 12px;
-      font-size: 11.5px;
+      padding: 10px 0;
+      text-align:center;
+      font-size: 11px;
       font-weight: 600;
       color: var(--dim);
       cursor: pointer;
@@ -155,7 +157,30 @@
       padding: 12px 14px;
     }
     .pane { display: none; }
+    .workbench { font-size:12px; line-height:1.45; overflow-wrap:anywhere }
+    .workbench .card { padding:12px; margin:0 0 12px; }
+    .workbench h3 { margin:0 0 8px; font-size:13px; }
+    .workbench p { color:var(--dim); margin:6px 0; }
+    .workbench a { color:var(--lilac); text-decoration:underline; }
+    .workbench .pair { display:grid; grid-template-columns:30% 1fr; gap:8px; border-top:1px solid var(--stroke); padding:6px 0; }
+    .workbench .pair span:first-child { color:var(--dim); }
+    .workbench button,.workbench select { font:inherit; padding:6px 9px; margin:4px 4px 4px 0; background:var(--field); color:var(--text); border:1px solid var(--stroke); border-radius:5px; cursor:pointer }
+    .workbench button:hover,.workbench button:focus-visible { border-color:var(--lilac); }
+    .workbench button:disabled { opacity:.5; cursor:default }
+    .workbench button.primary { background:var(--accent); color:white; }
+    .workbench summary { cursor:pointer; font-weight:600; padding:5px 0; }
+    .workbench .finding { border-top:1px solid var(--stroke); padding:8px 0; }
+    .workbench .finding strong { display:block; }
+    .workbench .finding p { color:var(--text) }
+    .workbench pre { font:11px/1.5 monospace; white-space:pre-wrap; max-height:220px; overflow:auto; }
+    .workbench input[type=checkbox] { vertical-align:middle; margin-right:5px; }
     .pane.active { display: block; }
+    body[data-pane="setup"] .summary-bar, body[data-pane="setup"] .footer,
+    body[data-pane="diag"] .summary-bar,body[data-pane="review"] .summary-bar,
+    body:has(#fixPreview:not([hidden])) .summary-bar,
+    body:has(#fixPreview:not([hidden])) .footer { display:none; }
+    #fixPreview { padding:10px 14px; background:var(--surface); max-height:180px; overflow:auto; border-bottom:1px solid var(--accent); }
+    .workbench > .card .pair span:nth-child(2) { font-variant-numeric:tabular-nums; }
 
     .tree-item {
       display: flex;
@@ -349,14 +374,27 @@
   </div>
 
   <div class="tabs">
-    <div class="tab active" data-tab="tree">Structure Tree</div>
-    <div class="tab" data-tab="diag">Diagnostics & Tags</div>
+    <div class="tab" data-tab="setup">Setup</div>
+    <div class="tab active" data-tab="tree" title="Structure Tree">Tree</div>
+    <div class="tab" data-tab="diag" title="Diagnostics & Tags">Checks</div>
     <div class="tab" data-tab="motion">Motion</div>
     <div class="tab" data-tab="review">Review</div>
-    <div class="tab" data-tab="settings">Open Cloud & Studio</div>
+    <div class="tab" data-tab="settings" title="Open Cloud & Studio">Cloud</div>
   </div>
 
+  <div class="workbench" id="fixPreview" hidden role="status"></div>
   <div class="content">
+    <div class="pane workbench" id="pane-setup">
+      <section class="card">
+        <h3>Connection check</h3>
+        <div id="connectionRows"></div>
+        <p id="connectionAdvice"></p>
+        <button id="panelRetry">Reconnect</button><button id="copyDiagnostics">Copy redacted report</button>
+        <p role="status" id="copyResult"></p>
+        <a href="https://github.com/akashakthi/FigtoBlox/blob/main/docs/PHASE7.md" target="_blank" rel="noopener">Setup and recovery guide ↗</a>
+      </section>
+      <div id="firstProject"></div>
+    </div>
     <div class="pane" id="pane-review">
       <div class="card"><div class="card-title">Export review</div><div id="reviewSummary">Pilih frame untuk review.</div><div id="reviewDecisions"></div></div>
       <div class="card"><div class="card-title">Responsive preflight</div><p style="font-size:10px;color:var(--dim);">Estimasi geometri untuk desktop, landscape dan portrait. Tetap tes teks panjang, angka berubah, daftar bertambah dan input di Play.</p><div id="responsiveList"></div></div>
@@ -413,6 +451,7 @@
 
     <!-- TAB 2: DIAGNOSTICS & TAG CHEATSHEET -->
     <div class="pane" id="pane-diag">
+      <section class="workbench card" id="sourceChecks">Select a frame to check it.</section>
       <div class="card">
         <div class="card-title">Conversion Diagnostics</div>
         <div id="diagContainer" style="color:var(--dim);font-size:11px;">
@@ -651,7 +690,11 @@ var FigtoBloxReview = (() => {
     const next=index(after),previous=before?index(before):new Map(),added=[],removed=[],changed=[];
     for(const [id,n]of next){const old=previous.get(id);if(!old)added.push({id,name:n.name});else {
       const fields=['name','className','parentId','childIds','properties','attributes','modifiers'].filter(k=>stable(old[k])!==stable(n[k]));
-      if(fields.length)changed.push({id,name:n.name,fields});
+      if(fields.length){
+        const keys=new Set([...Object.keys(old.properties||{}),...Object.keys(n.properties||{})]);
+        const propertyKeys=[...keys].filter(k=>stable(old.properties?.[k])!==stable(n.properties?.[k]));
+        changed.push({id,name:n.name,fields,propertyKeys,previousClass:old.className,expectedClass:n.className});
+      }
     }}
     for(const [id,n]of previous)if(!next.has(id))removed.push({id,name:n.name});
     const settings=['sizingMode','layoutPolicy','canvas','screen','place','motions'].filter(k=>stable(before?.[k])!==stable(after[k]));
@@ -661,7 +704,7 @@ var FigtoBloxReview = (() => {
     const nodes=index(bp);let native=0,artwork=0;const decisions=[];
     for(const [id,n]of nodes){
       if(n.properties?.Image)artwork++;else native++;
-      if(n.attributes?.FTB_ExportDecision)decisions.push({id,name:n.name,decision:n.attributes.FTB_ExportDecision,override:n.attributes.FTB_SourceOverride||'auto'});
+      if(n.attributes?.FTB_ExportDecision)decisions.push({id,name:n.name,className:n.className,decision:n.attributes.FTB_ExportDecision,override:n.attributes.FTB_SourceOverride||'auto'});
     }
     return {native,artwork,decisions,warnings:bp.warnings||[]};
   }
@@ -690,7 +733,54 @@ var FigtoBloxReview = (() => {
     }
     return {kind:'geometry-estimate',estimates,issues,limits:'No text measurement, native layout reflow or Studio rendering. Test long text, changing counters, added rows and real input in Play.'};
   }
-  return {index,diff,appearance,responsive};
+  function handoff(bp, manifest) {
+    const hierarchy=[], assets=[], bindings=[], classes=new Map();
+    const mapped=new Map((manifest||[]).map(image=>[image.key,image]));
+    const policies={
+      merge:'Update existing managed properties. Recheck any edits on generated nodes.',
+      keepBoth:'Create a separate copy. Point game bindings at the intended root.',
+      replace:'Replace managed UI. Back up the previous root and verify developer children before continuing.',
+      cancel:'Stop if an existing target is found.'
+    };
+    function walk(n,path,depth){
+      if(hierarchy.length>=10000 || depth>200)throw Error('Too many layers to report.');
+      const a=n.attributes||{}, p=n.properties||{};
+      const here=path.concat([n.name]);
+      const layer={path:here.join(' / '),id:a.FigmaNodeId,className:n.className};
+      hierarchy.push(layer);
+      classes.set(n.className,(classes.get(n.className)||0)+1);
+      if(p.Image || a.FTB_ExportDecision==='artwork'){
+        const item=mapped.get(p.Image);
+        const status=item?'Map packaged PNG':!p.Image?'Missing artwork':
+          /^rbxassetid:\d+$/.test(p.Image)?'Check asset permissions':manifest?'Missing PNG':'Preview reference';
+        assets.push({...layer,key:p.Image||null,file:item?.file||null,status});
+      }
+      if(a.FigmaBind || a.FigmaAction || /Button$|TextBox$/.test(n.className||'')){
+        bindings.push({...layer,binding:a.FigmaBind||null,action:a.FigmaAction||null,target:a.FigmaTarget||null,
+          check:a.FigmaBind?'Connect data and confirm updates':a.FigmaAction?'Verify action and return focus':'Connect input and verify game behavior'});
+      }
+      for(const c of n.children||[])walk(c,here,depth+1);
+    }
+    walk(bp.root,[],0);
+    const policy=bp.importPolicy||'merge';
+    const report={
+      generated:true, policy, reimport:policies[policy]||'Unknown policy. Review before import.',
+      owners:['Designer · Figma source, artwork permissions and layout','Developer · asset IDs, input bindings, gameplay and persistence'],
+      generatedFiles:['blueprint.json','images-manifest.json','images/*.png','handoff.json','HANDOFF.txt','README.txt'],
+      classes:Object.fromEntries(classes),hierarchy,assets,bindings,
+      comparison:['Capture Figma and Studio at the same viewport, crop and state after fonts and images load.',
+        'Use Review → Compare real captures. Check clipping, text, effects and scroll limits.',
+        'Check the exact transfer receipt for live sync. Test input, focus, reimport and developer scripts in Play.']
+    };
+    const lines=['Generated by FigtoBlox · '+bp.root.name,...report.owners,'Generated files · '+report.generatedFiles.join(', '),
+      'Reimport · '+policy+' · '+report.reimport,'','Hierarchy · '+hierarchy.length,
+      ...Array.from(classes,([key,count])=>key+' × '+count),
+      ...hierarchy.map(n=>n.path+' → '+n.className),'','Asset dependencies · '+assets.length,
+      ...assets.map(n=>n.path+' · '+n.status+' · '+(n.file||n.key||'Re-export')),'','Binding checklist · '+bindings.length,
+      ...bindings.map(n=>['[ ] '+n.path,n.binding,n.action,n.target,n.check].filter(Boolean).join(' · ')),'','Visual QA',...report.comparison];
+    return {report,text:lines.join('\n')};
+  }
+  return {index,diff,appearance,responsive,handoff};
 })();
 if(typeof module!=='undefined')module.exports=FigtoBloxReview;
 
@@ -804,6 +894,7 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
     }
     function setBridgeEnabled(enabled,persist=true){
       bridgeEnabled=enabled;bridgeOnline=false;const revision=++bridgeGeneration;
+      window.FTBPanel?.reset(enabled);
       clearTimeout(offRetryTimer);
       bridgeRetry.hidden=true;
       bridgePollController?.abort();
@@ -823,6 +914,8 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
         document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
         document.querySelectorAll(".pane").forEach((p) => p.classList.remove("active"));
         tab.classList.add("active");
+        document.body.dataset.pane=tab.dataset.tab;
+        document.querySelector('.content').scrollTop=0;
         document.getElementById("pane-" + tab.dataset.tab).classList.add("active");
       });
     });
@@ -834,6 +927,7 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
     // Check Local Bridge health periodically + run queued Figma scripts
     async function checkBridgeStatus() {
       if(bridgeEnabled!==true||!documentContext||bridgePolling)return;bridgePolling=true;
+      window.FTBPanel?.service(null);
       const generation=bridgeGeneration,controller=new AbortController();bridgePollController=controller;
       const timeout=setTimeout(()=>controller.abort(),5000);
       try {
@@ -846,6 +940,8 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
+        if(data.service!=='figtoblox-bridge-local')throw Error('Unexpected service on port 8790');
+        window.FTBPanel?.service(data);
         const studioText = data.activeStudioCount > 0 ? `Studio Live (${data.activeStudioCount})` : "Bridge Ready";
         const cloudText = data.openCloudConfigured ? "☁️ Auto-IMG" : "📁 Local-IMG";
 
@@ -862,6 +958,9 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
           const poll=await fetch(`${BRIDGE_URL}/api/figma/poll`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(documentContext),signal:controller.signal});
           if(!poll.ok)throw Error('Document registration failed');
           const result=await poll.json();if(result.ok===false||result.enabled===false)throw Error(result.error||'Registrasi file ditolak');
+          if(generation!==bridgeGeneration||!bridgeEnabled)return;
+          if(result.panel && (result.panel.sessionId!==documentContext.sessionId || result.panel.documentKey!==documentContext.documentKey))throw Error('Mismatched Figma session');
+          window.FTBPanel?.poll(result.panel);
           data.pendingFigmaExec=result.pendingFigmaExec;
         }
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
@@ -889,6 +988,7 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
         bridgeOnline = false;
         registeredGeneration=-1;
+        window.FTBPanel?.failed();
         bridgeRetry.textContent='Bridge ON · Mencoba lagi otomatis. Jika server mati, buka start-bridge.bat di folder FigtoBlox.';
         bridgeRetry.hidden=false;
         bridgeDot.className = "dot warn";
@@ -961,17 +1061,8 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
           sel.value=node.attributes?.FTB_SourceOverride||'auto';
           sel.title=node.attributes?.FTB_ExportDecision==='artwork'?'PNG artwork: tampilan terjaga; isi gambar tidak bisa diedit sebagai kontrol.':'Native: bisa diedit; font dan efek bisa berbeda dari Figma.';
           sel.addEventListener("change", () => {
-            parent.postMessage(
-              {
-                pluginMessage: {
-                  type: "SET_LAYER_OVERRIDE",
-                  nodeId,
-                  override: sel.value,
-                  mode: modeSelect.value,
-                },
-              },
-              "*"
-            );
+            window.FTBPanel.fix({kind:'override',nodeId,value:sel.value});
+            sel.value=node.attributes?.FTB_SourceOverride||'auto';
           });
           row.appendChild(sel);
         }
@@ -996,7 +1087,12 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
         div.className = "warn-item";
         div.textContent = `[${w.code}] ${w.detail}`;
         if(w.nodeId){const select=document.createElement('button');select.textContent='Show layer';select.onclick=()=>parent.postMessage({pluginMessage:{type:'SELECT_NODE',nodeId:w.nodeId}},'*');div.appendChild(select);}
-        if(w.action){const fix=document.createElement('button');fix.textContent=w.action==='include-layer'?'Include layer':w.action==='scroll-reset'?'Reset':'Fix scroll';fix.onclick=()=>parent.postMessage({pluginMessage:w.action==='include-layer'?{type:'SET_LAYER_OVERRIDE',nodeId:w.nodeId,override:'auto',mode:modeSelect.value}:{type:'SCROLL_FIX',nodeId:w.nodeId,reset:w.action==='scroll-reset',mode:modeSelect.value}},'*');div.appendChild(fix);}
+        if(w.action){
+          const fix=document.createElement('button');
+          fix.textContent='Preview '+(w.action==='include-layer'?'include':w.action==='scroll-reset'?'reset':'scroll fix');
+          fix.onclick=()=>window.FTBPanel.fix({kind:w.action==='include-layer'?'override':w.action,nodeId:w.nodeId,value:'auto'});
+          div.appendChild(fix);
+        }
         diagContainer.appendChild(div);
       });
     }
@@ -1112,8 +1208,8 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
       ta.value = str;
       document.body.appendChild(ta);
       ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
+      try { return document.execCommand("copy"); }
+      finally { document.body.removeChild(ta); }
     }
 
     // Receive messages from Figma sandbox
@@ -1145,7 +1241,7 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
           statImages.textContent = "0";
           statWarnings.textContent = "0";
           treeContainer.textContent = msg.error;
-          if(msg.excludedNodeId){const restore=document.createElement('button');restore.textContent='Reset selected layer override';restore.onclick=()=>parent.postMessage({pluginMessage:{type:'SET_LAYER_OVERRIDE',nodeId:msg.excludedNodeId,override:'auto',mode:modeSelect.value}},'*');treeContainer.appendChild(restore);}
+          if(msg.excludedNodeId){const restore=document.createElement('button');restore.textContent='Reset selected layer override';restore.onclick=()=>window.FTBPanel.fix({kind:'override',nodeId:msg.excludedNodeId,value:'auto'});treeContainer.appendChild(restore);}
           return;
         }
         currentBlueprint = msg.blueprint;
@@ -1227,7 +1323,8 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
           setStatus("Gagal menjalankan script Figma: " + msg.error, "var(--err)");
         }
         try {
-          await fetch(`${BRIDGE_URL}/api/figma-exec/result`, {
+          const replyGeneration=bridgeGeneration;
+          const reply=await fetch(`${BRIDGE_URL}/api/figma-exec/result`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -1238,8 +1335,10 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
               error: msg.error,
             }),
           });
+          const ack=reply.ok && await reply.json();
+          if(ack.ok && replyGeneration===bridgeGeneration)window.FTBPanel?.roundtrip(msg.ok);
         } catch {
-          // Ignore network error reporting result
+          // An unacknowledged response cannot advance the roundtrip timestamp.
         }
       }
     };
@@ -1474,7 +1573,25 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
     if(!bp){el('reviewSummary').textContent='Pilih frame untuk review.';return;}
     try{
       const appearance=R.appearance(bp);el('reviewSummary').textContent=`${appearance.native} native · ${appearance.artwork} artwork · ${appearance.warnings.length} warning. Native tetap editable; PNG mempertahankan artwork, bukan kontrol di dalamnya.`;
-      for(const d of appearance.decisions.slice(0,60))line(el('reviewDecisions'),`${d.name}: ${d.decision==='artwork'?'PNG artwork':'Native editable'} (${d.override})`,d.id);
+      const warnings=appearance.warnings.filter(w=>/EFFECT|APPEARANCE|FLATTEN|SHADOW|BLUR|GRADIENT|RASTER/.test(w.code));
+      for(const warning of warnings)line(el('reviewDecisions'),warning.code+' · '+warning.detail,warning.nodeId);
+      const group=document.createElement('details'), title=document.createElement('summary');
+      title.textContent='Expected classes and artwork · '+appearance.decisions.length;
+      group.append(title);
+      el('reviewDecisions').append(group);
+      let cursor=0;
+      function page(){
+        for(const d of appearance.decisions.slice(cursor,cursor+40))
+          line(group,d.name+' → '+d.className+' · '+(d.decision==='artwork'?'PNG artwork':'Native editable')+' ('+d.override+')',d.id);
+        cursor+=40;
+        if(cursor<appearance.decisions.length){
+          const next=document.createElement('button');
+          next.textContent='Show more';
+          next.onclick=()=>{next.remove();page();};
+          group.append(next);
+        }
+      }
+      page();
       const check=R.responsive(bp);for(const e of check.estimates)line(el('responsiveList'),`${e.viewport.join(' × ')} → skala ${e.scale.toFixed(2)}, root ${e.rootSize.map(Math.round).join(' × ')}`);
       for(const issue of check.issues.slice(0,40))line(el('responsiveList'),`${issue.viewport.join('×')} · ${issue.name}: ${issue.detail}`,issue.nodeId);
       if(!check.issues.length)line(el('responsiveList'),'Tidak ada risiko ukuran pada estimasi ini. Ini bukan bukti visual/Play.');
@@ -1490,7 +1607,7 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
       const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||'Review belum tersedia. Restart bridge versi terbaru.');
       if(revision!==reviewRevision)return;
       const d=data.diff;el('changeList').replaceChildren();el('changeSummary').textContent=`${d.added.length} added · ${d.changed.length} changed · ${d.removed.length} removed. ${data.previous?'Baseline rev '+data.previous.rev+' ('+data.previous.status+').':'Belum ada ekspor sebelumnya.'}`;
-      for(const [kind,list]of [['ADD',d.added],['CHANGE',d.changed],['REMOVE',d.removed]])for(const n of list.slice(0,30))line(el('changeList'),`${kind} ${n.name}${n.fields?' · '+n.fields.join(', '):''}`,kind==='REMOVE'?null:n.id);
+      for(const [kind,list]of [['ADD',d.added],['CHANGE',d.changed],['REMOVE',d.removed]])for(const n of list.slice(0,30))line(el('changeList'),`${kind} ${n.name}${n.fields?' · '+n.fields.join(', '):''}${n.propertyKeys?.length?' · '+n.propertyKeys.join(', '):''}${n.previousClass!==n.expectedClass?' · '+n.previousClass+' → '+n.expectedClass:''}`,kind==='REMOVE'?null:n.id);
       if(d.settings.length)line(el('changeList'),'Settings/motion: '+d.settings.join(', '));
     }catch(error){if(revision===reviewRevision)el('changeSummary').textContent=error.message;}
   }
@@ -1502,6 +1619,7 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
       const data=await response.json();if(current!==transfer)return;
       if(!response.ok||!data.ok)throw Error(data.error||'Receipt tidak tersedia');
       liveRevText.textContent=`Rev #${current.rev} · ${data.status==='applied'?'Applied oleh Studio':data.status==='failed'?'Import gagal':data.status==='superseded'?'Digantikan ekspor baru':'Menunggu Studio'}`;
+      window.FTBPanel?.receipt(data.status,current.rev);
       if(data.status==='failed')setStatus('Studio gagal import: '+(data.error||'lihat Output Studio'),'var(--err)');
       if(data.status!=='pending')transfer=null;
     }catch(error){if(current===transfer)liveRevText.textContent=`Rev #${current.rev} · Receipt belum terverifikasi (${error.message})`;}
@@ -1519,7 +1637,335 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
   el('bridgeReconnect').addEventListener('click',()=>{receiptAttempts=0;});
   window.addEventListener('message',event=>{const msg=event.data?.pluginMessage;if(msg?.type==='SELECTION_PREVIEW')render(msg.ok?msg.blueprint:null);});
   setInterval(pollReceipt,1500);
-  window.FigtoBloxReviewUI={render,review,trackTransfer:data=>{if(data.transferId&&data.seq){transfer={transferId:data.transferId,seq:data.seq,rev:data.rev};receiptAttempts=0;pollReceipt();}}};
+  window.FigtoBloxReviewUI={render,review,trackTransfer:data=>{if(data.transferId&&data.seq){window.FTBPanel?.receipt('pending',data.rev);transfer={transferId:data.transferId,seq:data.seq,rev:data.rev};receiptAttempts=0;pollReceipt();}}};
+})();
+</script><script>const FTB_EXPORTER_VERSION="1.0.0";
+/* Pure rules shared by the Figma sandbox, panel and offline fixtures. */
+var FTBGuide = (() => {
+  const version = v => /^\d+\.\d+\.\d+$/.test(v) ? v : 'unknown';
+  function connection(state, doc, redact = false) {
+    const p = state.panel;
+    const exact = !!(p && doc && p.sessionId === doc.sessionId && p.documentKey === doc.documentKey);
+    const devices = exact ? p.receivers || [] : [];
+    const ready = devices.filter(d => d.ready).length;
+    const missing = ['fflate','pngjs','sdk','ajv'].filter(k => version(p?.dependencies?.[k]) === 'unknown');
+    const registered = state.enabled && state.polled && exact;
+    const identity = registered && !redact ? ' · '+doc.fileName+' / …'+doc.sessionId.slice(-8) : '';
+    const receiver = devices.map(d => (redact ? '' : 'Place '+(d.placeId || '?')+' · …'+String(d.receiverId).slice(-8)+' · ')+
+      'Importer '+version(d.version)+(d.ready?' · ready':' · unavailable')).join('\n');
+    const rows = [
+      ['Exporter',version(state.exporter)],
+      ['Bridge',!state.enabled?'Off':state.service?'Online · '+version(state.service.version):'Unavailable'],
+      ['Local tools',exact?'Node '+version(p.node)+' · MCP '+version(p.connector):'Unknown'],
+      ['Dependencies',!exact?'Unknown':missing.length?'Missing '+missing.join(', '):Number(p.node?.split('.')[0])>=20?'Packages present':'Check Node 20+'],
+      ['Document',registered?'Registered'+identity:!state.enabled?'Off':state.polled?'Unverified':'Waiting for poll'],
+      ['Last poll',state.at || 'None'],
+      ['AI roundtrip',state.last || 'No acknowledged request'],
+      ['Studio',receiver || (registered?'No online receiver':'Unknown')],
+      ['Last receipt',state.receipt || 'No transfer in this panel']
+    ];
+    const advice = !state.enabled ? 'Turn Bridge on to connect. Local preview still works.' :
+      !state.service ? 'Start the local bridge once, then reconnect.' :
+      !registered ? 'Reopen this file’s exporter and reconnect. Restart an older bridge to load panel diagnostics.' :
+      missing.length || !(Number(p.node?.split('.')[0])>=20) ? 'Check Node 20+ and run setup doctor for the active client.' :
+      p.sameName>1 ? 'Several files have this name. Match the exact session in the document list.' :
+      !ready ? 'Figma preview is available. For Studio, check Edit mode, HTTP permissions, Live Sync and Auto-Sync.' :
+      ready>1 ? 'Several receivers are ready. Match the receiver ID before any transfer.' :
+      'Verify the selected frame in Tree. Check warnings before sending.';
+    return {rows,advice};
+  }
+
+  const known = new Set(('button btn img bake raster image scroll textbox input grid list exclude ignore gray uilist uigrid '+
+    'scrollingframe scrollx scrolly imagebutton imagelabel textbutton viewportframe vpf canvasgroup canvas panel modal close exit tab '+
+    'open toggle bind hover press active disabled 3d tilt shiny glint spin float pop pulse gleam billboard surface prompt').split(' '));
+  function solid(n){
+    if(!Array.isArray(n?.fills) || n.fills.length!==1) return null;
+    const f=n.fills[0];
+    return f.type==='SOLID' && f.visible!==false && (f.opacity??1)===1 && (n.opacity??1)===1 ? f : null;
+  }
+  function luminance(rgb){
+    const c=[rgb.r,rgb.g,rgb.b].map(v=>v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4));
+    return c[0]*0.2126+c[1]*0.7152+c[2]*0.0722;
+  }
+  function lint(root, bp, missingMasters = new Set()){
+    const issues=[], byId=new Map();
+    function index(n){
+      if(!n)return;
+      byId.set(n.attributes?.FigmaNodeId,n);
+      for(const c of n.children||[])index(c);
+    }
+    index(bp?.root);
+    function walk(n,parent,insideBake){
+      if(!n || n.visible===false)return;
+      const name=String(n.name||''), out=byId.get(n.id);
+      const addIssue=(code,message,suggestion=false,fix=null)=>{
+        issues.push({id:n.id,name,code,message,suggestion,fix});
+      };
+      const children=Array.from(n.children||[]).filter(c=>c.visible!==false);
+      const isButton=/Button$/.test(out?.className||'') || /_(?:btn|button|imagebutton|textbutton)\b(?=_|$)|_(?:button|btn)_/i.test(name);
+      if(!name.trim() || /^(?:frame|group|rectangle|layer|text|component|instance|vector)(?:\s*\d+)?$/i.test(name)){
+        const candidate=(n.type==='TEXT'?'Label':isButton?'Action':'Section')+' '+String(n.id).replace(/[^a-z0-9]+/gi,'-');
+        addIssue('GENERIC_NAME','Use a name that explains the layer’s job.',true,candidate);
+      }
+      const names=new Set();
+      for(const c of children){
+        if(names.has(c.name)) issues.push({id:c.id,name:c.name,code:'DUPLICATE_NAME',message:'Repeated sibling name in '+name+'. Use distinct role names.'});
+        names.add(c.name);
+      }
+      for(const part of name.split('_').slice(1)){
+        const [tag,arg]=part.toLowerCase().split(':');
+        if(!known.has(tag))addIssue('UNKNOWN_TAG','_'+tag+' has no exporter rule. Check spelling or use spaces for ordinary words.',true);
+        if(['open','toggle','bind'].includes(tag)&&!arg)addIssue('MISSING_PROPERTY','Give _'+tag+' an explicit :target or :binding.');
+      }
+      if(n.type==='TEXT' && !String(n.characters||'').trim())addIssue('EMPTY_LABEL','Add copy or bind the empty label.',true);
+      if(n.type==='INSTANCE' && missingMasters.has(n.id))addIssue('MISSING_COMPONENT','Source component unavailable. Check library access and relink the instance.');
+      if(n.type==='FRAME' && (n.getPluginData?.('figtoblox_instance_source') || n.detachedInfo))
+        addIssue('DETACHED_INSTANCE','A former instance is now a frame. Compare to the main component and restore the instance if appropriate.',true);
+      if(n.type==='COMPONENT_SET'){
+        const states=children.map(c=>c.name.toLowerCase()).join(' ');
+        const missing=['default','hover','press','focus','disabled'].filter(s=>!states.includes(s));
+        if(missing.length && /button|action/i.test(name))addIssue('MISSING_STATES','Review missing variants · '+missing.join(', '),true);
+      }
+      const fg=solid(n), bg=solid(parent);
+      if(fg && !n.fillStyleId && !fg.boundVariables?.color && !n.boundVariables?.fills?.length)
+        addIssue('LOCAL_COLOR','Consider a shared paint style or a color variable.',true);
+      if(n.type==='TEXT' && fg && bg){
+        const a=luminance(fg.color), b=luminance(bg.color);
+        const ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+        if(ratio<(typeof n.fontSize==='number' && n.fontSize>=24?3:4.5))
+          addIssue('CONTRAST','Estimated '+ratio.toFixed(2)+':1 on the parent fill. Check the actual backdrop and increase contrast.',true);
+      }
+      if(n.hasMissingFont)addIssue('MISSING_FONT','Install the missing font or choose an available family.');
+      if(n.isTruncated===true)addIssue('TRUNCATED','Figma reports truncated text. Expand the text box or shorten the copy.');
+      if(isButton && (n.width<44||n.height<44))addIssue('SMALL_TARGET','Check touch input. Target is '+Math.round(n.width)+' × '+Math.round(n.height)+' design units.',true);
+      if(insideBake && (isButton||n.reactions?.length))addIssue('BAKED_CONTROL','Move this control outside '+insideBake+' or bake only its decoration.');
+      if(n.layoutMode && n.layoutMode!=='NONE' && [n.itemSpacing,n.paddingTop,n.paddingLeft,n.paddingRight,n.paddingBottom]
+        .some(v=>typeof v==='number' && v>=0 && v%4!==0))addIssue('SPACING','Check padding and gaps against your spacing scale. This check suggests multiples of four.',true);
+      if((/_((ui)?grid)\b/i.test(name)||n.layoutMode==='GRID') && children.some(c=>Math.abs(c.width-children[0].width)>1 || Math.abs(c.height-children[0].height)>1))
+        addIssue('IRREGULAR_GRID','Cells have different sizes. Normalize cells or review the free-position fallback.');
+      if(parent && !n.rotation && !parent.rotation){
+        const scroll=byId.get(parent.id)?.className==='ScrollingFrame'||/_scroll/i.test(parent.name)||/^(VERTICAL|HORIZONTAL|BOTH)/.test(parent.overflowDirection);
+        const axis=/_scrollx/i.test(parent.name)?'HORIZONTAL':/^HORIZONTAL/.test(parent.overflowDirection)?'HORIZONTAL':
+          /^BOTH/.test(parent.overflowDirection)?'BOTH':'VERTICAL';
+        const horizontal=n.x<-.5||n.x+n.width>parent.width+.5;
+        const vertical=n.y<-.5||n.y+n.height>parent.height+.5;
+        if(scroll && (n.x<-.5||n.y<-.5||(axis==='VERTICAL'&&horizontal)||(axis==='HORIZONTAL'&&vertical)))
+          addIssue('SCROLL_ITEM','Item extends outside the reachable axis. Check padding, canvas and scroll direction.');
+        if(!scroll && parent.clipsContent && (horizontal||vertical))
+          addIssue('CLIPPED','Layer extends beyond the clipping frame '+parent.name+'. Check size, wrapping and alignment.');
+      }
+      const bake=out?.attributes?.FTB_ExportDecision==='artwork'||/_(bake|img|image|raster)\b/i.test(name);
+      for(const c of children)walk(c,n,insideBake||(bake?name:''));
+    }
+    walk(root,null,'');
+    for(const w of bp?.warnings||[]) if(w.code==='FONT_FALLBACK')
+      issues.push({id:w.nodeId||root.id,name:byId.get(w.nodeId)?.name||root.name,code:w.code,message:w.detail+' Check line wraps after substitution.'});
+    return issues;
+  }
+
+  return {connection, lint};
+})();
+
+(() => {
+  const byId = id => document.getElementById(id);
+  const post = pluginMessage => parent.postMessage({pluginMessage}, '*');
+  function add(parent, tag, text, cls) {
+    const element = document.createElement(tag);
+    if (text != null) element.textContent = text;
+    if (cls) element.className = cls;
+    parent.append(element);
+    return element;
+  }
+  function button(parent, title, action, cls) {
+    const el = add(parent, 'button', title, cls);
+    el.onclick = action;
+    return el;
+  }
+  function copy(text, result) {
+    try {
+      if (!copyTextToClipboard(text)) throw Error();
+      result.textContent = 'Copied to clipboard.';
+    } catch {
+      result.replaceChildren();
+      const field = add(result, 'textarea');
+      field.value = text;
+      field.readOnly = true;
+      field.select();
+    }
+  }
+  const state = {exporter: FTB_EXPORTER_VERSION};
+  const now = () => new Date().toISOString().slice(11,19)+' UTC';
+  function draw() {
+    const view = FTBGuide.connection(state,documentContext);
+    const parent = byId('connectionRows');
+    parent.replaceChildren();
+    for(const [title,value] of view.rows){
+      const pair = add(parent,'div',null,'pair');
+      add(pair,'span',title);
+      add(pair,'span',value).style.whiteSpace = 'pre-line';
+    }
+    byId('connectionAdvice').textContent = view.advice;
+    byId('panelRetry').textContent = state.enabled?'Reconnect':'Turn Bridge on';
+  }
+  window.FTBPanel = {
+    reset(enabled) { Object.assign(state,{enabled,service:null,panel:null,polled:false}); draw(); },
+    service(data) { state.service=data && {version:data.version}; },
+    poll(panel) { Object.assign(state,{polled:true,panel,at:now()}); draw(); },
+    failed() { state.polled=false; state.panel=null; draw(); },
+    roundtrip(ok) { state.last=now()+(ok?' · completed':' · request failed'); draw(); },
+    receipt(status,rev) {
+      if (['pending','applied','failed','superseded'].includes(status) && Number.isInteger(rev)) {
+        state.receipt='Rev '+rev+' · '+status+' · '+now(); draw();
+      }
+    }
+  };
+  byId('panelRetry').onclick=()=>byId(bridgeEnabled?'bridgeReconnect':'bridgeToggle').click();
+  byId('copyDiagnostics').onclick=()=>{
+    const {rows,advice}=FTBGuide.connection(state,documentContext,true);
+    copy(rows.map(r=>r.join(' · ')).join('\n')+'\n'+advice,byId('copyResult'));
+  };
+  draw();
+
+  const starter = add(byId('firstProject'),'section',null,'card');
+  add(starter,'h3','Start a project');
+  add(starter,'p','Add editable examples to this page or one reusable starter page.');
+  const sample=add(starter,'select');
+  sample.setAttribute('aria-label','Sample');
+  for(const value of ['Settings','Inventory']) add(sample,'option',value);
+  const flags={};
+  for(const [key,title] of [['cover','Cover'],['page','Dedicated page'],['devices','Device frames']]){
+    const label=add(starter,'label');
+    label.style.display='block';
+    const box=add(label,'input');box.type='checkbox';flags[key]=box;
+    label.append(title);
+  }
+  let job=0;
+  function project(type) {
+    apply.disabled=true;
+    const options={sample:sample.value};
+    for(const key in flags)options[key]=flags[key].checked;
+    output.textContent=type==='GUIDE_PLAN'?'Checking this page…':'Creating missing items…';
+    post({type,options,id:++job});
+  }
+  button(starter,'Preview setup',()=>project('GUIDE_PLAN'));
+  const apply=button(starter,'Apply',()=>project('GUIDE_APPLY'),'primary');
+  apply.disabled=true;
+  const output=add(starter,'div');output.setAttribute('role','status');
+  starter.onchange=()=>{job++;apply.disabled=true;output.replaceChildren();};
+  window.addEventListener('message',event=>{
+    const m=event.data?.pluginMessage;
+    if(m?.type!=='GUIDE_RESULT'||m.id!==job)return;
+    if(m.error){output.textContent=m.error;return;}
+    const plan=m.plan;
+    const count=plan.items.filter(i=>!i.existing).length;
+    output.replaceChildren();
+    add(output,'p',(plan.pageId?'Page · ':'New page · ')+plan.target);
+    for(const i of plan.items)add(output,'div',(i.existing?'Keep':m.applied?'Added':'Add')+' · '+i.name+'   '+i.w+' × '+i.h);
+    apply.disabled=!count||m.applied;
+    add(output,'p',!count?'Already set up. Nothing to change.':m.applied?'Created. Use Figma Undo to revert.':'Preview only. Existing items will be kept.');
+  });
+
+  const checks=byId('sourceChecks');
+  function showCheck(container,issue){
+    const row=add(container,'div',null,'finding');
+    add(row,'strong',issue.name+' · '+issue.code);
+    add(row,'p',issue.message);
+    button(row,'Show layer',()=>post({type:'SELECT_NODE',nodeId:issue.id}));
+    if(issue.fix)offerFix(row,issue);
+  }
+  function reviewChecks(m){
+    checks.replaceChildren();
+    add(checks,'h3','Source checks');
+    button(checks,'Recheck selection',()=>post({type:'REFRESH_PREVIEW',mode:modeSelect.value}));
+    if(!m.ok||!m.checks){
+      add(checks,'p',m.checkError || 'Select a frame to check it.');
+      return;
+    }
+    for(const suggestions of [false,true]){
+      const list=m.checks.filter(v=>!!v.suggestion===suggestions);
+      const group=add(checks,'details');
+      group.open=!suggestions;
+      add(group,'summary',(suggestions?'Design suggestions':'Measured issues')+' · '+list.length);
+      let count=0;
+      function more(){
+        for(const issue of list.slice(count,count+20)) showCheck(group,issue);
+        count+=20;
+        if(count<list.length){
+          const load=button(group,'Show more',()=>{load.remove();more();});
+        }
+      }
+      if(!list.length)add(group,'p','No findings in this group.');
+      more();
+    }
+  }
+  window.addEventListener('message',event=>{
+    const m=event.data?.pluginMessage;
+    if(m?.type==='SELECTION_PREVIEW')reviewChecks(m);
+  });
+
+  function offerFix(row,issue){
+    const name=add(row,'input');
+    name.type='text';name.maxLength=72;name.value=issue.fix;name.setAttribute('aria-label','New layer name');
+    name.style.cssText='color:var(--text);background:var(--field);padding:6px;border:1px solid var(--stroke);border-radius:4px;margin-right:6px';
+    button(row,'Preview rename',()=>requestFix({kind:'rename',nodeId:issue.id,value:name.value.trim(),original:issue.name}));
+  }
+  const previewBox=byId('fixPreview');
+  let frame,revision,request,fixId=0;
+  function closeFix(){ fixId++;previewBox.hidden=true;previewBox.replaceChildren(); }
+  function requestFix(change){
+    closeFix();
+    request={...change,id:fixId,root:frame,revision};
+    previewBox.hidden=false;
+    previewBox.textContent='Previewing change…';
+    post({...request,type:'GUIDE_FIX_PLAN'});
+  }
+  window.FTBPanel.fix=requestFix;
+  window.addEventListener('message',event=>{
+    const m=event.data?.pluginMessage;
+    if(m?.type==='SELECTION_PREVIEW'){
+      frame=m.blueprint?.root?.attributes?.FigmaNodeId?.split('::')[0]||m.excludedNodeId;
+      revision=m.previewRevision;
+      closeFix();
+    }
+    if(m?.type!=='GUIDE_FIX_RESULT'||m.id!==fixId)return;
+    if(m.applied&&!m.error){closeFix();setStatus(m.summary,'var(--ok)');return;}
+    previewBox.replaceChildren();
+    add(previewBox,'strong',m.error?'Check the source':'Proposed change');
+    add(previewBox,'div',m.error||m.summary).style.whiteSpace='pre-wrap';
+    if(!m.error){
+      const applyFix=button(previewBox,'Apply change',()=>{
+        applyFix.disabled=true;
+        post({...request,type:'GUIDE_FIX_APPLY'});
+      },'primary');
+    }
+    button(previewBox,m.error?'Close':'Cancel',closeFix);
+  });
+
+  const reviewPane=byId('pane-review');
+  const delivery=add(reviewPane,'section',null,'workbench');
+  reviewPane.prepend(delivery);
+  function renderDelivery(){
+    delivery.replaceChildren();
+    if(!currentBlueprint)return;
+    const card=add(delivery,'div',null,'card');
+    add(card,'h3','Developer handoff');
+    try{
+      const {report,text}=FigtoBloxReview.handoff({...currentBlueprint,importPolicy:byId('importPolicy').value});
+      add(card,'p',report.hierarchy.length+(report.hierarchy.length===1?' node · ':' nodes · ')+report.assets.length+' image references · '+report.bindings.length+' bindings to check');
+      add(card,'div',report.reimport);
+      const detail=add(card,'details');
+      add(detail,'summary','Inspect preview report');
+      add(detail,'pre',text);
+      const feedback=add(card,'p');feedback.setAttribute('role','status');
+      button(card,'Copy report',()=>copy(text,feedback));
+      add(card,'p','Review names before sharing. Export ZIP includes the generated report and image mappings with an updated bridge.');
+    }catch(error){add(card,'p',error.message);}
+  }
+  byId('importPolicy').addEventListener('change',renderDelivery);
+  window.addEventListener('message',event=>{
+    if(event.data?.pluginMessage?.type==='SELECTION_PREVIEW')renderDelivery();
+  });
+
 })();
 </script></body>
 </html>

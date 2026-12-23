@@ -130,14 +130,16 @@
     .chip strong { color: var(--text); }
 
     .tabs {
-      display: flex;
+      display: grid;
+      grid-template-columns: repeat(6,minmax(0,1fr));
       background: var(--surface);
       border-bottom: 1px solid var(--stroke);
       padding: 0 10px;
     }
     .tab {
-      padding: 9px 12px;
-      font-size: 11.5px;
+      padding: 10px 0;
+      text-align:center;
+      font-size: 11px;
       font-weight: 600;
       color: var(--dim);
       cursor: pointer;
@@ -155,7 +157,30 @@
       padding: 12px 14px;
     }
     .pane { display: none; }
+    .workbench { font-size:12px; line-height:1.45; overflow-wrap:anywhere }
+    .workbench .card { padding:12px; margin:0 0 12px; }
+    .workbench h3 { margin:0 0 8px; font-size:13px; }
+    .workbench p { color:var(--dim); margin:6px 0; }
+    .workbench a { color:var(--lilac); text-decoration:underline; }
+    .workbench .pair { display:grid; grid-template-columns:30% 1fr; gap:8px; border-top:1px solid var(--stroke); padding:6px 0; }
+    .workbench .pair span:first-child { color:var(--dim); }
+    .workbench button,.workbench select { font:inherit; padding:6px 9px; margin:4px 4px 4px 0; background:var(--field); color:var(--text); border:1px solid var(--stroke); border-radius:5px; cursor:pointer }
+    .workbench button:hover,.workbench button:focus-visible { border-color:var(--lilac); }
+    .workbench button:disabled { opacity:.5; cursor:default }
+    .workbench button.primary { background:var(--accent); color:white; }
+    .workbench summary { cursor:pointer; font-weight:600; padding:5px 0; }
+    .workbench .finding { border-top:1px solid var(--stroke); padding:8px 0; }
+    .workbench .finding strong { display:block; }
+    .workbench .finding p { color:var(--text) }
+    .workbench pre { font:11px/1.5 monospace; white-space:pre-wrap; max-height:220px; overflow:auto; }
+    .workbench input[type=checkbox] { vertical-align:middle; margin-right:5px; }
     .pane.active { display: block; }
+    body[data-pane="setup"] .summary-bar, body[data-pane="setup"] .footer,
+    body[data-pane="diag"] .summary-bar,body[data-pane="review"] .summary-bar,
+    body:has(#fixPreview:not([hidden])) .summary-bar,
+    body:has(#fixPreview:not([hidden])) .footer { display:none; }
+    #fixPreview { padding:10px 14px; background:var(--surface); max-height:180px; overflow:auto; border-bottom:1px solid var(--accent); }
+    .workbench > .card .pair span:nth-child(2) { font-variant-numeric:tabular-nums; }
 
     .tree-item {
       display: flex;
@@ -349,14 +374,27 @@
   </div>
 
   <div class="tabs">
-    <div class="tab active" data-tab="tree">Structure Tree</div>
-    <div class="tab" data-tab="diag">Diagnostics & Tags</div>
+    <div class="tab" data-tab="setup">Setup</div>
+    <div class="tab active" data-tab="tree" title="Structure Tree">Tree</div>
+    <div class="tab" data-tab="diag" title="Diagnostics & Tags">Checks</div>
     <div class="tab" data-tab="motion">Motion</div>
     <div class="tab" data-tab="review">Review</div>
-    <div class="tab" data-tab="settings">Open Cloud & Studio</div>
+    <div class="tab" data-tab="settings" title="Open Cloud & Studio">Cloud</div>
   </div>
 
+  <div class="workbench" id="fixPreview" hidden role="status"></div>
   <div class="content">
+    <div class="pane workbench" id="pane-setup">
+      <section class="card">
+        <h3>Connection check</h3>
+        <div id="connectionRows"></div>
+        <p id="connectionAdvice"></p>
+        <button id="panelRetry">Reconnect</button><button id="copyDiagnostics">Copy redacted report</button>
+        <p role="status" id="copyResult"></p>
+        <a href="https://github.com/akashakthi/FigtoBlox/blob/main/docs/PHASE7.md" target="_blank" rel="noopener">Setup and recovery guide ↗</a>
+      </section>
+      <div id="firstProject"></div>
+    </div>
     <div class="pane" id="pane-review">
       <div class="card"><div class="card-title">Export review</div><div id="reviewSummary">Pilih frame untuk review.</div><div id="reviewDecisions"></div></div>
       <div class="card"><div class="card-title">Responsive preflight</div><p style="font-size:10px;color:var(--dim);">Estimasi geometri untuk desktop, landscape dan portrait. Tetap tes teks panjang, angka berubah, daftar bertambah dan input di Play.</p><div id="responsiveList"></div></div>
@@ -413,6 +451,7 @@
 
     <!-- TAB 2: DIAGNOSTICS & TAG CHEATSHEET -->
     <div class="pane" id="pane-diag">
+      <section class="workbench card" id="sourceChecks">Select a frame to check it.</section>
       <div class="card">
         <div class="card-title">Conversion Diagnostics</div>
         <div id="diagContainer" style="color:var(--dim);font-size:11px;">
@@ -569,6 +608,7 @@
     }
     function setBridgeEnabled(enabled,persist=true){
       bridgeEnabled=enabled;bridgeOnline=false;const revision=++bridgeGeneration;
+      window.FTBPanel?.reset(enabled);
       clearTimeout(offRetryTimer);
       bridgeRetry.hidden=true;
       bridgePollController?.abort();
@@ -588,6 +628,8 @@
         document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
         document.querySelectorAll(".pane").forEach((p) => p.classList.remove("active"));
         tab.classList.add("active");
+        document.body.dataset.pane=tab.dataset.tab;
+        document.querySelector('.content').scrollTop=0;
         document.getElementById("pane-" + tab.dataset.tab).classList.add("active");
       });
     });
@@ -599,6 +641,7 @@
     // Check Local Bridge health periodically + run queued Figma scripts
     async function checkBridgeStatus() {
       if(bridgeEnabled!==true||!documentContext||bridgePolling)return;bridgePolling=true;
+      window.FTBPanel?.service(null);
       const generation=bridgeGeneration,controller=new AbortController();bridgePollController=controller;
       const timeout=setTimeout(()=>controller.abort(),5000);
       try {
@@ -611,6 +654,8 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
+        if(data.service!=='figtoblox-bridge-local')throw Error('Unexpected service on port 8790');
+        window.FTBPanel?.service(data);
         const studioText = data.activeStudioCount > 0 ? `Studio Live (${data.activeStudioCount})` : "Bridge Ready";
         const cloudText = data.openCloudConfigured ? "☁️ Auto-IMG" : "📁 Local-IMG";
 
@@ -627,6 +672,9 @@
           const poll=await fetch(`${BRIDGE_URL}/api/figma/poll`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(documentContext),signal:controller.signal});
           if(!poll.ok)throw Error('Document registration failed');
           const result=await poll.json();if(result.ok===false||result.enabled===false)throw Error(result.error||'Registrasi file ditolak');
+          if(generation!==bridgeGeneration||!bridgeEnabled)return;
+          if(result.panel && (result.panel.sessionId!==documentContext.sessionId || result.panel.documentKey!==documentContext.documentKey))throw Error('Mismatched Figma session');
+          window.FTBPanel?.poll(result.panel);
           data.pendingFigmaExec=result.pendingFigmaExec;
         }
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
@@ -654,6 +702,7 @@
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
         bridgeOnline = false;
         registeredGeneration=-1;
+        window.FTBPanel?.failed();
         bridgeRetry.textContent='Bridge ON · Mencoba lagi otomatis. Jika server mati, buka start-bridge.bat di folder FigtoBlox.';
         bridgeRetry.hidden=false;
         bridgeDot.className = "dot warn";
@@ -726,17 +775,8 @@
           sel.value=node.attributes?.FTB_SourceOverride||'auto';
           sel.title=node.attributes?.FTB_ExportDecision==='artwork'?'PNG artwork: tampilan terjaga; isi gambar tidak bisa diedit sebagai kontrol.':'Native: bisa diedit; font dan efek bisa berbeda dari Figma.';
           sel.addEventListener("change", () => {
-            parent.postMessage(
-              {
-                pluginMessage: {
-                  type: "SET_LAYER_OVERRIDE",
-                  nodeId,
-                  override: sel.value,
-                  mode: modeSelect.value,
-                },
-              },
-              "*"
-            );
+            window.FTBPanel.fix({kind:'override',nodeId,value:sel.value});
+            sel.value=node.attributes?.FTB_SourceOverride||'auto';
           });
           row.appendChild(sel);
         }
@@ -761,7 +801,12 @@
         div.className = "warn-item";
         div.textContent = `[${w.code}] ${w.detail}`;
         if(w.nodeId){const select=document.createElement('button');select.textContent='Show layer';select.onclick=()=>parent.postMessage({pluginMessage:{type:'SELECT_NODE',nodeId:w.nodeId}},'*');div.appendChild(select);}
-        if(w.action){const fix=document.createElement('button');fix.textContent=w.action==='include-layer'?'Include layer':w.action==='scroll-reset'?'Reset':'Fix scroll';fix.onclick=()=>parent.postMessage({pluginMessage:w.action==='include-layer'?{type:'SET_LAYER_OVERRIDE',nodeId:w.nodeId,override:'auto',mode:modeSelect.value}:{type:'SCROLL_FIX',nodeId:w.nodeId,reset:w.action==='scroll-reset',mode:modeSelect.value}},'*');div.appendChild(fix);}
+        if(w.action){
+          const fix=document.createElement('button');
+          fix.textContent='Preview '+(w.action==='include-layer'?'include':w.action==='scroll-reset'?'reset':'scroll fix');
+          fix.onclick=()=>window.FTBPanel.fix({kind:w.action==='include-layer'?'override':w.action,nodeId:w.nodeId,value:'auto'});
+          div.appendChild(fix);
+        }
         diagContainer.appendChild(div);
       });
     }
@@ -877,8 +922,8 @@
       ta.value = str;
       document.body.appendChild(ta);
       ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
+      try { return document.execCommand("copy"); }
+      finally { document.body.removeChild(ta); }
     }
 
     // Receive messages from Figma sandbox
@@ -910,7 +955,7 @@
           statImages.textContent = "0";
           statWarnings.textContent = "0";
           treeContainer.textContent = msg.error;
-          if(msg.excludedNodeId){const restore=document.createElement('button');restore.textContent='Reset selected layer override';restore.onclick=()=>parent.postMessage({pluginMessage:{type:'SET_LAYER_OVERRIDE',nodeId:msg.excludedNodeId,override:'auto',mode:modeSelect.value}},'*');treeContainer.appendChild(restore);}
+          if(msg.excludedNodeId){const restore=document.createElement('button');restore.textContent='Reset selected layer override';restore.onclick=()=>window.FTBPanel.fix({kind:'override',nodeId:msg.excludedNodeId,value:'auto'});treeContainer.appendChild(restore);}
           return;
         }
         currentBlueprint = msg.blueprint;
@@ -992,7 +1037,8 @@
           setStatus("Gagal menjalankan script Figma: " + msg.error, "var(--err)");
         }
         try {
-          await fetch(`${BRIDGE_URL}/api/figma-exec/result`, {
+          const replyGeneration=bridgeGeneration;
+          const reply=await fetch(`${BRIDGE_URL}/api/figma-exec/result`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -1003,8 +1049,10 @@
               error: msg.error,
             }),
           });
+          const ack=reply.ok && await reply.json();
+          if(ack.ok && replyGeneration===bridgeGeneration)window.FTBPanel?.roundtrip(msg.ok);
         } catch {
-          // Ignore network error reporting result
+          // An unacknowledged response cannot advance the roundtrip timestamp.
         }
       }
     };

@@ -1,10 +1,10 @@
 # FigtoBlox Design Suite — implementation master plan
 
-**Status** Phase 6 complete for local setup and preview. Host coverage is listed in the [compatibility table](clients/COMPATIBILITY.md). P5.6 remains preview only. Phase 4 verified in DummyUI and local tests. P3.5 awaits a clean Figma duplicate · **Audience** designers, game developers, AI integrators and maintainers
+**Status** P7.1–P7.5 implemented. The [teammate walkthrough](PHASE7.md#first-project-and-deliberate-warning) is pending. Phase 6 complete for local setup and preview. Host coverage is listed in the [compatibility table](clients/COMPATIBILITY.md). P5.6 remains preview only. Phase 4 verified in DummyUI and local tests. P3.5 awaits a clean Figma duplicate · **Audience** designers, game developers, AI integrators and maintainers
 
 **Repository** [akashakthi/FigtoBlox](https://github.com/akashakthi/FigtoBlox) · **Starting point** local 1.2 documentation and working tree
 
-**Next task** P9.1 internal pilot · [Phase 6 work log](PHASE6.md) · P3.5 and P5.6 remain open.
+**Next task** Phase 7 teammate walkthrough and P9.1 internal pilot · [Phase 7 work log](PHASE7.md) · P3.5 and P5.6 remain open.
 
 A teammate should be able to start with a game idea or an existing Figma file, use one AI skill to explore layouts, choose a direction, build an editable interface, and verify it in Roblox Studio. A designer who only needs a brief, concept review or prototype should be able to stop there.
 
@@ -497,15 +497,17 @@ node mcp-server/probe.mjs --figma --document "<documentKey>" --session "<session
 
 **Goal** A designer can identify a connection, design or export problem from the panel and recover without guessing.
 
-- [ ] **P7.1 Setup and diagnostics.** Show installed versions, dependency health, bridge availability, document registration, last roundtrip, Studio identity and last receipt separately. Include reconnect, copyable redacted diagnostics and a link to the relevant guide.
-- [ ] **P7.2 Guided first project.** Add a sample selector, optional cover and page scaffolding, foundation specimens, device frames and a read-only preview before applying changes. Re-running setup must preserve existing work and avoid duplicate components.
-- [ ] **P7.3 Design lint.** Flag generic or duplicate names, unsupported tags, missing properties, detached instances, hardcoded colors, inconsistent spacing, missing states, font substitutions, contrast concerns, overflow and small targets. Separate measurable failures from design suggestions.
-- [ ] **P7.4 Improve export review.** Build on [existing checks](QUALITY_REVIEW_GUIDE.md). Link diagnostics to source nodes. Show expected classes, baked artwork, changed properties, unsupported effects and affected controls. Provide safe previews for fixes and preserve Undo where supported.
-- [ ] **P7.5 Improve handoff.** Produce an asset dependency report, hierarchy summary, binding checklist and Figma/Studio comparison instructions. Mark generated files, source owners and the effect of reimport.
+- [x] **P7.1 Setup and diagnostics.** Show installed versions, dependency health, bridge availability, document registration, last roundtrip, Studio identity and last receipt separately. Include reconnect, copyable redacted diagnostics and a link to the relevant guide.
+- [x] **P7.2 Guided first project.** Add a sample selector, optional cover and page scaffolding, foundation specimens, device frames and a read-only preview before applying changes. Re-running setup must preserve existing work and avoid duplicate components.
+- [x] **P7.3 Design lint.** Flag generic or duplicate names, unsupported tags, missing properties, detached instances, hardcoded colors, inconsistent spacing, missing states, font substitutions, contrast concerns, overflow and small targets. Separate measurable failures from design suggestions.
+- [x] **P7.4 Improve export review.** Build on [existing checks](QUALITY_REVIEW_GUIDE.md). Link diagnostics to source nodes. Show expected classes, baked artwork, changed properties, unsupported effects and affected controls. Provide safe previews for fixes and preserve Undo where supported.
+- [x] **P7.5 Improve handoff.** Produce an asset dependency report, hierarchy summary, binding checklist and Figma/Studio comparison instructions. Mark generated files, source owners and the effect of reimport.
 
 **Acceptance fixtures** Include a clean panel, duplicate names, two identical file names, an unavailable receiver, an expired session, a bad font, a button inside a baked group, an irregular grid, a clipped long label and an out-of-bounds scroll item. The panel must identify the affected target and useful recovery without modifying unrelated content.
 
-**Exit** A teammate completes first connection and corrects a deliberate design warning using only the panel and linked guide. Automated checks and live results are recorded separately.
+**Exit** Automated checks and live results are recorded separately.
+
+- [ ] A teammate completes first connection and corrects a deliberate design warning using only the panel and [linked guide](PHASE7.md).
 
 ## Phase 8 — add optional advanced conversion
 

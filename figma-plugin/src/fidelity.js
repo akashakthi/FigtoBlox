@@ -120,7 +120,7 @@ function ftbSizing(node,plan,spec,ctx){
       delete p.CanvasSize;p.AutomaticCanvasSize=plan.scrollAxis;p.FTB_DynamicCanvas=true;
       if(plan.grid){p.FWGridScroll=true;p.FTB_GridAxis=plan.scrollAxis;}
     }
-    const saved=node.getPluginData?.('figtoblox_scroll_fix');
+    const saved=guideValue(node,ctx,'figtoblox_scroll_fix');
     if(saved){try{const fix=JSON.parse(saved);if(fix.sourceW===node.width&&fix.sourceH===node.height){p.Size={w:fix.w,h:fix.h};ftbWarn(ctx,node,'SCROLL_FIX_APPLIED','Exported scroll window is limited to its parent. Reset restores the authored window.',{action:'scroll-reset',severity:'info'});}else ftbWarn(ctx,node,'SCROLL_FIX_STALE','Scroll fix no longer matches the source size. Reset or apply Fix again.',{action:'scroll-reset'});}catch{}}
     if(!saved&&node.parent?.width&&node.parent?.height&&(node.x+node.width>node.parent.width+1||node.y+node.height>node.parent.height+1)&&node.x>=0&&node.y>=0)ftbWarn(ctx,node,'SCROLL_OUTSIDE_PARENT','Scroll window extends past its parent. Fix limits the exported window to the parent bounds.',{action:'scroll-fix'});
   }
@@ -202,7 +202,7 @@ async function ftbConvertChildren(node,ctx){
   return output;
 }
 async function convertNode(node,parent,ctx,zIndex){
-  const parsed=parseLayerTags(node.name,node.getPluginData('figtoblox_override')||'auto');
+  const parsed=parseLayerTags(node.name,guideValue(node,ctx,'figtoblox_override')||'auto');
   if(parsed.tags.exclude){ftbWarn(ctx,node,'EXCLUDED_LAYER','Layer excluded from export. Remove the _exclude/_ignore tag or reset its override to include it.',{severity:'info',...(node.getPluginData('figtoblox_override')==='exclude'?{action:'include-layer'}:{})});return null;}
   let spec=await convertBaseNode(node,parent,ctx,zIndex);
   if(!spec)return null;

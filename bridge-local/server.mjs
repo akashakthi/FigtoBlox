@@ -12,6 +12,19 @@ import Review from '../shared/review-core.cjs';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
+// Installed package metadata only. The bridge cannot attest to AI host discovery.
+function installedVersion(name) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(ROOT_DIR, name, 'package.json'), 'utf8')).version;
+  } catch { return null; }
+}
+const panelRuntime = {
+  node: process.versions.node,
+  connector: installedVersion('mcp-server'),
+  dependencies: Object.fromEntries(['bridge-local/node_modules/pngjs','bridge-local/node_modules/fflate',
+    'mcp-server/node_modules/ajv','mcp-server/node_modules/@modelcontextprotocol/sdk']
+    .map(name => [name.split('/').pop(), installedVersion(name)]))
+};
 const DATA_DIR = process.env.FIGTOBLOX_DATA_DIR || path.join(__dirname, "data");
 const CACHE_DIR = process.env.FIGTOBLOX_CACHE_DIR || path.join(__dirname, "cache");
 const IMAGES_DIR = path.join(DATA_DIR, "images");
@@ -659,7 +672,11 @@ const server = http.createServer(async (req, res) => {
       const liveSync = parsedUrl.searchParams.get("liveSync") === "1";
       const autoSync = parsedUrl.searchParams.get("autoSync") === "1";
 
+      const version = parsedUrl.searchParams.get("importerVersion");
+      const place = parsedUrl.searchParams.get("placeId");
       studioReceivers.set(receiverId, {
+        importerVersion: /^\d+\.\d+\.\d+$/.test(version) ? version : null,
+        placeId: /^\d{1,20}$/.test(place) ? place : null,
         lastSeen: Date.now(),
         active,
         liveSync,
@@ -808,7 +825,16 @@ const server = http.createServer(async (req, res) => {
     // Registered panels receive only their own request, once. Legacy health never broadcasts it.
     if (req.method === "POST" && pathname === "/api/figma/poll") {
       const session=figmaSessions.register(await readJsonBody(req));
-      return sendJson(res,200,{ok:true,enabled:session.enabled,pendingFigmaExec:figmaSessions.poll(session.sessionId)});
+      const panel = {
+        ...panelRuntime, sessionId: session.sessionId, documentKey: session.documentKey,
+        sameName: figmaSessions.online().filter(s => s.fileName === session.fileName).length,
+        receivers: Array.from(studioReceivers, ([receiverId, r]) => ({
+          receiverId, placeId:r.placeId, version:r.importerVersion,
+          online: Date.now()-r.lastSeen < 15000,
+          ready: Boolean(r.active && r.liveSync && r.autoSync && Date.now()-r.lastSeen < 15000)
+        })).filter(r => r.online)
+      };
+      return sendJson(res,200,{ok:true,enabled:session.enabled,panel,pendingFigmaExec:figmaSessions.poll(session.sessionId)});
     }
 
     // 13. Live Figma Plugin API Execution

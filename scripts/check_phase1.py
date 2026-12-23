@@ -38,7 +38,7 @@ def check_links(root, tracked):
     files = [root / "README.md", *root.glob("skills/**/*.md"), *root.glob("templates/figma-starter/*.md")]
     files.extend(root / "docs" / name for name in (
         "MCP_CONNECTOR.md", "FIGTOBLOX_UI_MASTER_PLAN.md", "MAINTAINED_PATHS.md",
-        "DISTRIBUTION_REVIEW.md", "START_HERE.md", "RELEASE_INVENTORY.md", "PHASE6.md"))
+        "DISTRIBUTION_REVIEW.md", "START_HERE.md", "RELEASE_INVENTORY.md", "PHASE6.md", "PHASE7.md", "QUALITY_REVIEW_GUIDE.md"))
     files.extend(root.glob("docs/clients/*.md"))
     files.extend(root.glob("docs/examples/*.md"))
     count = 0
@@ -134,16 +134,16 @@ def validate(worktree):
         if worktree:
             changes = git("diff", "--name-only", revision, "--", *paths)
             changes += git("ls-files", "--others", "--exclude-standard", "--", "docs", "skills", "templates/figma-starter",
-                           "scripts/*.py", "mcp-server/*.mjs", "mcp-server/test/*.mjs")
+                           "scripts/*.py", "figma-plugin/src/*.js", "shared/*.cjs", "mcp-server/*.mjs", "mcp-server/test/*.mjs")
             for name in changes:
                 src = ROOT / name
                 require(src.is_file() and not src.is_symlink() and src.resolve().is_relative_to(ROOT)
-                        and src.suffix in {".md", ".json", ".txt", ".py", ".mjs", ".yaml", ".cjs", ".js", ".html", ".csv", ".png"},
+                        and (name == "dist/FigtoBlox.rbxm" or src.suffix in {".luau", ".md", ".json", ".txt", ".py", ".mjs", ".yaml", ".cjs", ".js", ".html", ".csv", ".png"}),
                         f"Review overlay manually: {name}")
                 print("Overlay", name)
                 tracked.add(name)
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
-                (root / name).write_bytes(src.read_bytes() if src.suffix == ".png" else src.read_bytes().replace(b"\r\n", b"\n"))
+                (root / name).write_bytes(src.read_bytes() if src.suffix in {".png", ".rbxm"} else src.read_bytes().replace(b"\r\n", b"\n"))
         check_links(root, tracked)
         if (root / "templates/figma-starter/test.mjs").is_file():
             run(root, "node", "--test", "templates/figma-starter/test.mjs")
@@ -161,7 +161,15 @@ def validate(worktree):
         smoke(runtime, False)
         smoke(runtime, False, True)
         for package in ("bridge-local", "mcp-server"):
-            (runtime / package / "node_modules").rename(root / package / "node_modules")
+            modules = runtime / package / "node_modules"
+            destination = root / package / "node_modules"
+            try:
+                modules.rename(destination)
+            except PermissionError:
+                # Windows may still hold a directory handle after the runtime smoke test.
+                if os.name != "nt" or destination.exists():
+                    raise
+                shutil.copytree(modules, destination)
         smoke(root, True)
         run(root, sys.executable, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py")
         before = {name: (root / name).read_bytes() for name in ARTIFACTS}

@@ -2,7 +2,7 @@
 
 Design a game menu in Figma, preview its Roblox hierarchy and import the approved frame into Studio. You can use a local AI assistant or work directly with the plugins.
 
-**First run** · [Preview Settings without a key](docs/examples/settings.md) → [Try the 24-item inventory](docs/examples/inventory.md) · [Send the quick start to a teammate](docs/QUICKSTART_MESSAGE.md)
+**First run** · [Setup and design checks](docs/PHASE7.md) · [Preview Settings without a key](docs/examples/settings.md) → [Try the 24-item inventory](docs/examples/inventory.md) · [Send the quick start to a teammate](docs/QUICKSTART_MESSAGE.md)
 
 ![City Watch Equipment in Figma beside the selected Roblox blueprint hierarchy](docs/images/preview-inventory.png)
 

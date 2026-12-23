@@ -422,8 +422,9 @@ async function exportArtworkPng(node,settings){
 
 // Convert a single Figma node (recursively) into a Blueprint node spec
 async function convertBaseNode(node, parent, ctx, zIndexCounter) {
-  const overrideMode = node.getPluginData("figtoblox_override") || "auto";
-  const { displayName, tags } = parseLayerTags(node.name, overrideMode);
+  const overrideMode = guideValue(node,ctx,'figtoblox_override') || "auto";
+  const trialName=ctx.trial?.id===node.id && ctx.trial.key==='name' ? ctx.trial.value : node.name;
+  const { displayName, tags } = parseLayerTags(trialName, overrideMode);
   if (FTBExportPolicy.layout(node,tags).scroll) tags.isScroll = true;
   if (overrideMode === "auto" && !tags.isButton && ((node.reactions || []).some(r=>r.trigger?.type==='ON_CLICK') || /(?:^|[ _-])(button|btn|claim|close|submit|confirm|cancel)(?:$|[ _-])/i.test(node.name))) tags.isButton = true;
   const geom = FTBExportPolicy.geometry(node);
@@ -710,6 +711,7 @@ async function buildBlueprintFromSelection(options = {}) {
     return { ok: false, error: "Node tujuan tidak ditemukan atau bukan layer visual." };
   }
   const ctx = {
+    trial: options.trial,
     sizingMode,
     layoutPolicy,
     mode: options.mode || "hybrid",
@@ -910,12 +912,18 @@ let exportMode = 'hybrid', selectionPreviewRevision = 0;
 async function sendSelectionPreview(mode = exportMode) {
   exportMode = mode;
   const previewRevision = ++selectionPreviewRevision;
+  const selected = figma.currentPage.selection[0];
   let res;
   try { res = await buildBlueprintFromSelection({
     mode,
     sizingMode: exportSizingMode,
     exportImages: false,
   }); } catch(error) { res = {ok:false,error:error.message || String(error)}; }
+  if(previewRevision !== selectionPreviewRevision)return;
+  if (res.ok && selected && selected.id === res.blueprint?.root?.attributes?.FigmaNodeId?.split('::')[0]) {
+    try { res.checks = await guideChecks(selected,res.blueprint); }
+    catch { res.checkError = 'Source checks incomplete. Reselect the frame and try again.'; }
+  }
   if(previewRevision !== selectionPreviewRevision)return;
   figma.ui.postMessage({
     type: "SELECTION_PREVIEW",
@@ -948,6 +956,13 @@ figma.on("selectionchange", () => {
 
 figma.ui.onmessage = async (msg) => {
   if (!msg || typeof msg !== "object") return;
+  if (msg.type === 'GUIDE_PLAN' || msg.type === 'GUIDE_APPLY') {
+    const reply={type:'GUIDE_RESULT',id:msg.id,applied:msg.type==='GUIDE_APPLY'};
+    try { reply.plan=await runStarter(msg,figma); }
+    catch (error) { reply.error=String(error.message || error); }
+    figma.ui.postMessage(reply);
+    return;
+  }
 
   if (msg.type === "INIT" || msg.type === "REFRESH_PREVIEW") {
     figma.ui.postMessage({type:'DOCUMENT_CONTEXT',...documentContext()});
@@ -1043,19 +1058,12 @@ figma.ui.onmessage = async (msg) => {
       bridgeGeneration:msg.bridgeGeneration,
       ...res,
     });
-  } else if (msg.type === "SCROLL_FIX") {
-    const node = await figma.getNodeByIdAsync(msg.nodeId);
-    if(node&&node.parent){
-      if(msg.reset)node.setPluginData('figtoblox_scroll_fix','');
-      else node.setPluginData('figtoblox_scroll_fix',JSON.stringify({sourceW:node.width,sourceH:node.height,w:Math.max(1,Math.min(node.width,node.parent.width-node.x)),h:Math.max(1,Math.min(node.height,node.parent.height-node.y))}));
-      await sendSelectionPreview(msg.mode||exportMode);
-    }
-  } else if (msg.type === "SET_LAYER_OVERRIDE") {
-    const node = await figma.getNodeByIdAsync(msg.nodeId);
-    if (node) {
-      node.setPluginData("figtoblox_override", msg.override || "auto");
-      await sendSelectionPreview(msg.mode || exportMode);
-    }
+  } else if (msg.type==='GUIDE_FIX_PLAN'||msg.type==='GUIDE_FIX_APPLY') {
+    const reply={type:'GUIDE_FIX_RESULT',id:msg.id,applied:msg.type==='GUIDE_FIX_APPLY'};
+    try { reply.summary=await guideFix(msg); }
+    catch(error){ reply.error=String(error.message || error); }
+    figma.ui.postMessage(reply);
+    if(reply.applied&&!reply.error)await sendSelectionPreview();
   } else if (msg.type === "SELECT_NODE") {
     const node = await figma.getNodeByIdAsync(msg.nodeId);
     if (node && "x" in node) {

@@ -13217,6 +13217,7 @@ local function presenceUrl(forceInactive)
 	return BACKEND_URL .. "/live/inbox?protocol=2&pace=1&liveSync=" .. (syncMode and "1" or "0") -- pace=1: this client follows pollMs
 		.. "&autoSync=" .. (autoSyncOn and "1" or "0") .. "&active=" .. ((not forceInactive and active()) and "1" or "0")
 		.. "&receiverId=" .. receiverId
+		.. "&importerVersion=1.2.0&placeId=" .. tostring(game.PlaceId)
 end
 local function responseBody(res)
 	local ok, body = pcall(function() return HttpService:JSONDecode(res.Body) end)

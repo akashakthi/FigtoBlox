@@ -251,3 +251,21 @@ test("a slow exporter gets a read-only probe window and an expired session stays
   assert.equal(status.figma.connected, false);
   assert.match(status.figma.recovery, /foreground/);
 });
+
+test("panel poll distinguishes duplicate file names and reports inactive Studio without creator settings", async () => {
+  const poll = async id => (await post('/api/figma/poll', {
+    fileName:'Same panel fixture', documentKey:'doc-'+id, sessionId:'fs_panel_fixture_'+id
+  })).json();
+  await get('/live/inbox?receiverId=fixture-off&active=1&liveSync=0&autoSync=0&placeId=321&importerVersion=1.2.0');
+  await poll('A');
+  const {panel} = await poll('B');
+  assert.equal(panel.documentKey,'doc-B');
+  assert.equal(panel.sessionId,'fs_panel_fixture_B');
+  assert.equal(panel.sameName,2);
+  const receiver = panel.receivers.find(r=>r.receiverId==='fixture-off');
+  assert.equal(receiver.ready,false);
+  assert.equal(receiver.version,'1.2.0');
+  assert.equal(receiver.placeId,'321');
+  assert.ok(panel.dependencies.sdk && panel.dependencies.pngjs && panel.dependencies.fflate && panel.dependencies.ajv);
+  assert.doesNotMatch(JSON.stringify(panel),/creatorId|apiKey|password|fileName/i);
+});

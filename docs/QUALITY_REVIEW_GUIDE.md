@@ -1,5 +1,9 @@
 # Quality review in FigtoBlox 1.2
 
+## Setup and source checks
+
+Follow the [panel walkthrough](PHASE7.md) for connection diagnostics, sample creation, categorized checks and previewing changes. The Review tab includes a copyable developer handoff. Export ZIP also includes asset and binding reports when using the updated bridge.
+
 ## Bridge and delivery
 
 Bridge ON is the saved connection preference for this file. The adjacent status becomes connected only after both service health and the exact document poll succeed. ON automatically retries failed registration. Reconnect immediately retries registration and saving. OFF retries an unconfirmed disconnect twice. See [startup and recovery](MCP_CONNECTOR.md#bridge-startup-and-recovery). A failed save remains visible separately from connection state. OFF prevents new polling/dispatch; work already sent may finish.
