@@ -10,14 +10,15 @@ MODES = {
     "Export": r"setup|set up|install|connect|reconnect|bridge|preview|export|kirim|send to|upload",
     "Design System": r"design system|tokens?|palette|palet|atomic|components? kit|component library",
     "Prototype": r"prototyp\w*|prototip\w*|clickable|click.through",
-    "Improve": r"improve|fix|repair|polish|redesign|perbaiki|benerin|rapi\w*|tambah\w*|add (?:motion|hover|press|animations?|feedback|juice)|animate|animasikan|kasih animasi",
+    "Improve": r"improve|fix|repair|polish|redesign|perbaiki|benerin|rapi\w*|samakan|seragamkan|tambah\w*|add (?:motion|hover|press|animations?|feedback|juice)|animate|animasikan|kasih animasi",
     "Explore": r"concepts?|konsep|explore|directions?|alternatives?|variasi|moodboard|contoh|ide gaya",
     "Plan": r"plan|prd|gdd|requirements|wireframes?|lo.fi|user flow|rencana|petakan",
     "Discover": r"understand|discover|inspect|research|analys\w+|analisis|pahami|pelajari",
     "Design": r"design|create|build|buat\w*|bikin\w*|mockup|hi.fi|compose",
 }
 SURFACE = (r"ui|ux|figma|figtoblox|inventory|shop|hud|interface|screen\w*|menu|layout|buttons?|"
-           r"tombol|panel|wireframes?|palette|component library|design system|prototype|prototipe|"
+           r"tombol|panel|overlays?|dialogs?|modals?|pop[ -]?ups?|close (?:icon|size)|size close|"
+           r"wireframes?|palette|component library|design system|prototype|prototipe|"
            r"art direction|game brief|game design|gdd|prd|user flow")
 CREATIVE = {"Design", "Design System", "Full Workflow", "Explore"}
 

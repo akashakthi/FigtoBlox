@@ -15,4 +15,6 @@ Treat 44 drawn pixels for touch targets, 8 for gaps and 12 for the smallest text
 
 **Prototype.** Record entry → control → input → destination → feedback → Back. Include loading, empty, disabled, rejected, pending and success states as relevant. Connect actual overlays, tabs, scroll and reactions. Re-read them and test in Present where possible. Annotate any unsupported input. Figma transitions alone cannot implement runtime bindings.
 
+**Dialogs.** Follow the [overlay checks](../figma/overlays.md). Test each opener against each dismissal. Verify a shared Close target, stable background, readable depth and fade-out even on error and rapid reopen.
+
 **Review.** Report severity, screen, state, device, observed problem, player impact, correction and retest. Block sign-off for a lost action, incorrect price or target, unreachable focus, critical clipping or flattened controls. Keep source capture, blueprint, Studio receipt, Play and real-device results separate. Never infer performance from a screenshot.

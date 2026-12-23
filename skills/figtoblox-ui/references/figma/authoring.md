@@ -31,6 +31,8 @@ Bound the scroll viewport. Keep regular cells in flow and put decorative offsets
 
 ## Depth and prototype checks
 
+Apply the [overlay and depth guide](overlays.md) to confirmations, settings, errors and rewards. Compare Close size and anchor across the whole dialog family, including small panels and alternate states.
+
 For a raised anime RPG button, use one stable native button frame. Keep the label editable. On a child face, try a light-to-dark vertical gradient, a crisp dark stroke, a thin light inset, a deeper lower inset and a short drop shadow. Show Rest, Hover or Focus, Pressed and Disabled side by side. Shorten the lower edge and shadow on press. Preserve the hit area and a clear focus cue. Adapt the effect to the reference. Avoid decorating every surface.
 
 Check the preview for UIShadow, inset flags and any separate Content Shadow image. An exported silhouette can require an image even when the foreground stays native. Compare the actual build before claiming runtime fidelity. Keep the fallback readable without shadow.

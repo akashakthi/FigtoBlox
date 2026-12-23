@@ -42,6 +42,10 @@ Expect a scoped diff, affected uses, a rollback method and evidence of the retes
 
 > Adapt [approved screen] for desktop, phone landscape and portrait, tablet and TV. Keep linked scenes together. Wire open, filters, scroll, select, lock, confirm, cancel, reject, retry, success and Back. Label simulated responses. Check focus and scroll after dismissal. Switch input without resizing. Read back reactions and play the path in Present. Report browser, Figma and device evidence separately. Stop before export.
 
+For an existing dialog family, try this [overlay polish pass](../figma/overlays.md).
+
+> Compare Shop, Settings and Equip in Hi-Fi and Prototype. Match the Close master, hit area and corner inset. Reuse the header gradient, backdrop and shadow styles. Fade in and out on every route, including errors and results. Keep the source screen visible. Test X from each opener, rapid reopen and reduced motion. Show before and after. Report which paths you actually played. Stop before export.
+
 Expect a playable starting point, a route matrix and findings with severity and retest status.
 
 ## 8 · Preview and deliver · W10

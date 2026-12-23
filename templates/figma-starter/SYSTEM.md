@@ -48,7 +48,8 @@ Use the dedicated transparent menu atlas for navigation, currency, stars and che
 
 - On 07, start at **City Watch / Main HUD**. Select Bag → Reef Blade → Equip. Try Reject, then retry and choose Accept. The server responses are simulated.
 - In Shop, choose Buy. Cancel or close the overlay, then try Buy again. In Upgrade, try both Enhance and the shortage case. In Daily, claim once and continue to the claimed state.
-- Five Figma overlay destinations use a translucent scrim, 14 px backdrop blur, a raised sheet and a 220 ms dissolve. Cancel and the red cross dismiss applicable dialogs. The HTML walkthrough uses equivalent screen changes. Figma reactions do not implement Roblox input or game logic.
+- The generated starter uses five Figma overlay destinations, a translucent scrim, 14 px backdrop blur and a 220 ms dissolve. The HTML walkthrough uses screen changes. Figma reactions do not implement Roblox input or game logic.
+- The [live DummyUI example](https://www.figma.com/design/pwcWKmg9GssDEukgneNX6M/DummyUI?node-id=3-11623) includes a later polish pass. Compare the 105 × 105 Close instances in Shop and Settings. Look for one scrim with 12 px background blur, 240 ms dialog entry, 180 ms dismissal and a 280 ms result transition. Open Item Locked from different inventory views and check that X restores the opener.
 
 ## Preview boundary
 

@@ -1,6 +1,6 @@
 ---
 name: figtoblox-ui
-description: Guide game UI from a brief or visual reference through layout concepts, design systems, editable Figma screens, prototypes and optional FigtoBlox delivery to Roblox. Use for Roblox UI animation, juicy hover and press feedback, controller focus, panel transitions, scoped UI reviews, bridge recovery and export verification.
+description: Guide game UI from a brief or visual reference through layout concepts, design systems, editable Figma screens, prototypes and optional FigtoBlox delivery to Roblox. Use for overlay fades, consistent Close controls, gradients and shadows, Roblox UI animation, hover and press feedback, controller focus, scoped UI reviews, bridge recovery and export verification.
 ---
 
 # FigtoBlox UI
@@ -45,6 +45,10 @@ Keep a review, setup, documentation or troubleshooting request separate from art
 ## Organize Figma files
 
 Group related work on a single canvas. Start small features with sections on one page. Use the [ten-page map](references/figma/authoring.md) as the default ceiling for full kits. Keep devices together, states beside their components, testing with the prototype, and export notes with QA. Respect existing organization unless asked to reorganize it.
+
+## Keep dialogs consistent
+
+For dialogs, overlays, results or a visual polish pass, use the [overlay and depth guide](references/figma/overlays.md). Inspect the shared masters and existing routes first. Reuse one Close component per size class, a single backdrop and shared gradient and shadow styles. Fade both entry and exit, including X, Cancel, Back, errors and success. Preserve the originating screen and its selection. Apply approved fixes to matching Hi-Fi and prototype states within scope. Check every return path, including shared dialogs opened from multiple screens. Report wiring and observed playback separately.
 
 ## Load relevant guidance
 

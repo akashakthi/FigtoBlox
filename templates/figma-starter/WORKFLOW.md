@@ -47,7 +47,7 @@ At 844 × 390 the last row required scrolling. At 667 × 375 the more compact gr
 | 05 · High | Intent was missing from the basic button examples. Reject and Cancel looked alike. | Add a 6 × 7 matrix and six interactive pairs. Check each master, event target and label. Confirm red Reject, green Accept and neutral Cancel in the captured dialog. |
 | SET-01 · Medium | Reusing the arrow for a square close control distorted the silhouette. | Split Close from Back. The settings capture now shows a red cross and the readback checks its master. |
 | INV-01 · High | No cancel during equip simulation. Players were forced to choose a response. | Add Cancel, restore selection and test rejection, retry and success in the browser. |
-| DLY-01 and SHP-01 · Medium | Generic scenery lost the originating task. Exit timings were inconsistent. | Render the parent under each gallery overlay. Check all 236 click reactions for 220 ms dissolves, including six formerly implicit exits. Confirm timing visually in Present before acceptance. |
+| DLY-01 and SHP-01 · Medium | Generic scenery lost the originating task. Exit timings were inconsistent. | Render the parent under each gallery overlay. Check both directions against the [timings for that build](SYSTEM.md). Try X, Cancel, failure, success and Continue in Present. |
 | 05 · Medium | The last surface sample extended past the shelf. | Increase shelf height and validate every child against its bounds. |
 
 ## Acceptance rubric

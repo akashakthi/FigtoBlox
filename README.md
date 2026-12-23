@@ -62,7 +62,7 @@ This file is a reference. Adapt it to the project. A small feature can live on o
 
 The example follows **00 Overview → 01 References → 02 Flow → 03 Wireframes → 04 Foundations → 05 UI Kit → 06 Hi-Fi → 07 Prototype → 08 Handoff**. Use 99 for experiments and retired work. Try Bag, compare Reef Blade, reject an equip attempt, then retry. The Daily and Shop branches show claim and purchase feedback.
 
-[Try the nine workflow prompts](skills/figtoblox-ui/references/workflow/cookbook.md) · [Inspect the City Watch component system](templates/figma-starter/SYSTEM.md) · [Equipment pattern](docs/images/city-watch-equipment.png) · [Button states](docs/images/city-watch-buttons.png) · [Daily quests](docs/images/city-watch-daily.png) · [Victory](docs/images/city-watch-victory.png)
+[Try the nine workflow prompts](skills/figtoblox-ui/references/workflow/cookbook.md) · [Inspect the City Watch component system](templates/figma-starter/SYSTEM.md) · [Equipment pattern](docs/images/city-watch-equipment.png) · [Button states](docs/images/city-watch-buttons.png) · [Daily quests](docs/images/city-watch-daily.png)
 
 | Name | What it covers |
 |---|---|
@@ -80,7 +80,25 @@ In Figma Desktop, open **FigtoBlox — Roblox UI Bridge**. The separate Figma De
 
 ![Six button intents and seven states with a live feedback row](docs/images/city-watch-actions.png)
 
-[Bag](docs/images/city-watch-bag.png) · [Desktop adaptation](docs/images/city-watch-desktop.png) · [Reward](docs/images/city-watch-reward.png) · [Purchase](docs/images/city-watch-purchase.png)
+[Bag](docs/images/city-watch-bag.png) · [Desktop adaptation](docs/images/city-watch-desktop.png)
+
+### Try a dialog and its return path
+
+Start at [City Watch / Main HUD](https://www.figma.com/design/pwcWKmg9GssDEukgneNX6M/DummyUI?node-id=3-11654) in **07 Prototype** and select Present. Open **Shop → Buy → X**, then **Buy → Buy → Back to shop**. Watch how the shop stays visible behind the confirmation and result. Open Settings to compare the position and size of Close on a wider panel.
+
+| Shop confirmation | Settings |
+|---|---|
+| [![Shop confirmation with the shared red Close control](docs/images/city-watch-shop.png)](docs/images/city-watch-shop.png) | [![Settings with the same Close control and navy header](docs/images/city-watch-settings.png)](docs/images/city-watch-settings.png) |
+| **Purchase complete** | **Daily reward** |
+| [![Training scroll and remaining gold over the shop](docs/images/city-watch-purchase.png)](docs/images/city-watch-purchase.png) | [![Gold and activity earned over Daily quests](docs/images/city-watch-reward.png)](docs/images/city-watch-reward.png) |
+| **Equipment result** | **Training victory** |
+| [![Equipped blades with separate attack and speed comparisons](docs/images/city-watch-equipped.png)](docs/images/city-watch-equipped.png) | [![Training victory with a gold divider and three reward slots](docs/images/city-watch-victory.png)](docs/images/city-watch-victory.png) |
+
+These captures come from [06 Hi-Fi in DummyUI](https://www.figma.com/design/pwcWKmg9GssDEukgneNX6M/DummyUI?node-id=3-11248). The downloadable starter has its own layout and timings. In the live example, dialogs fade in over 240 ms and out over 180 ms. The [overlay and depth guide](skills/figtoblox-ui/references/figma/overlays.md) shows how to adapt the timing, hit area, gradients and shadows to your game.
+
+**Try this prompt with your own file**
+
+> Use figtoblox-ui to polish my dialogs in Hi-Fi and Prototype. Keep my art direction. Reuse one Close component, match the header gradients and shadows, and fade in and out on every route. Restore the original selection when I cancel. Check each exit and show me the before and after. Stop before Roblox import.
 
 ## Prepare an editable handoff
 

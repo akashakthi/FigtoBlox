@@ -17,6 +17,21 @@ class PortableSkillTests(unittest.TestCase):
             self.assertIn(word, guide)
         self.assertEqual(files["references/workflow/cookbook.md"].count(b"## "), 9)
 
+    def test_overlay_guide_and_dialog_requests_in_installed_skill(self):
+        files = contents(self.skill)
+        guide = "references/figma/overlays.md"
+        self.assertIn(guide, files["SKILL.md"].decode())
+        for term in ("Dissolve", "Navigation/Close", "hit frame", "gradient", "shadow",
+                     "Reduced motion", "rapid", "Present"):
+            self.assertIn(term, files[guide].decode())
+        for prompt in ("Polish overlay fade in and out", "Samakan size Close",
+                       "Benerin gradasi dan shadow dialog", "Fix the modal close icon"):
+            with self.subTest(prompt=prompt):
+                self.assertEqual(self.suggest(prompt), {"mode": "Improve", "next": "follow-mode"})
+        self.assertEqual(self.suggest("Review dialog shadows, jangan edit")["next"], "findings-only")
+        self.assertEqual(self.suggest("Buat dialog baru")["next"], "ask-style")
+        self.assertIsNone(self.suggest("fix modal server logic only")["mode"])
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="figtoblox-ui-")
         self.addCleanup(temp.cleanup)

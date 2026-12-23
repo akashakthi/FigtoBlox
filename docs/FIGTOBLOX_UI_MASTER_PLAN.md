@@ -300,7 +300,7 @@ Design lead · local main worktree · Windows. Use the approved Bag direction an
 
 - P5.2 · [Bag](images/city-watch-bag.png) and [desktop](images/city-watch-desktop.png) checked at full size and 25%. Phase 5 expands the collection to 37 variables. The [atomic button matrix](images/city-watch-actions.png) contains six intents, seven states and six feedback pairs. The file now has 114 boards across the same ten pages.
 - P5.3 · [Eight viewport measurements and input tests](../templates/figma-starter/WORKFLOW.md). Keyboard, mouse, emulated touch and synthetic gamepad events tested independently of viewport size.
-- P5.4 · 236 click targets with explicit dissolves, five overlay entrances, two starting points and all 32 matching designs verified via the live Figma API. Local browser paths passed. Figma Present is pending because desktop app control was unavailable.
+- P5.4 · The latest DummyUI readback reached 32 screens from the HUD. It found 238 click targets and 241 Dissolve routes, including four conditional returns on the Item Locked X. All 30 dialog examples across Hi-Fi and Prototype share the Close master. The [overlay guide](../skills/figtoblox-ui/references/figma/overlays.md) records the example values. Local preview handlers passed. Visual playback in Figma Present remains unverified.
 - P5.5 · [Review, fixes and genre comparison](../templates/figma-starter/WORKFLOW.md#review-findings). No overall acceptance score until remaining live checks pass.
 - P5.6 · Preview only per owner. Equipment_panel produced 157 nodes, 27 images and three shadow warnings. No uploads, Studio transfer, receipt, Play or reimport. Defer these steps until requested.
 
