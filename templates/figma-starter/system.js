@@ -2,13 +2,14 @@
 const cwPalette={
   'ink/950':'#0B101A','navy/800':'#23324C','paper/0':'#FFFFFF','mist/100':'#E6E9EF',
   'steel/300':'#BFC8D7','blue/400':'#49ACFC','gold/500':'#FFDA25','amber/700':'#CB7906',
-  'lemon/100':'#FFF47A','leaf/700':'#13722C','red/700':'#B82C25','slate/600':'#34425A'
+  'lemon/100':'#FFF47A','leaf/700':'#13722C','red/700':'#B82C25','slate/600':'#34425A','sky/300':'#72C1FF','amber/400':'#FFAA34','cloud/100':'#EBF0F9'
 };
 const cwRoles={
   'text/primary':'ink/950','surface/rail':'navy/800','surface/sheet':'paper/0','surface/canvas':'mist/100',
   'action/disabled':'steel/300','action/focus':'blue/400','action/primary':'gold/500','depth/edge':'amber/700',
   'depth/light':'lemon/100','stat/gain':'leaf/700','stat/loss':'red/700','text/muted':'slate/600',
-  'button/face':'action/primary'
+  'button/face':'action/primary','action/secondary':'sky/300','action/success':'leaf/700',
+  'action/danger':'red/700','action/warning':'amber/400','action/neutral':'cloud/100'
 };
 const cwType={Title:[36,48],Action:[28,40],Stat:[20,28],Caption:[16,24]};
 const cwSpacing={'space/12':12,'space/16':16,'stroke/2':2,'radius/3':3};
@@ -266,9 +267,7 @@ async function cwEnhance(f){
     if(id!=='reward')band.fills=[{type:'GRADIENT_LINEAR',gradientTransform:[[1,0,0],[0,1,0]],gradientStops:[{position:0,color:{r:.1,g:.17,b:.3,a:1}},{position:1,color:{r:.18,g:.36,b:.6,a:1}}]}];
     const edge=modal.children.find(n=>n.name==='Edge');
     edge.effects=[cwShadow(16,36,.48)];
-    for(const n of modal.children.filter(c=>c.name==='Cancel_button'||c.name==='×')){
-      await n.setReactionsAsync([{trigger:{type:'ON_CLICK'},actions:[{type:'CLOSE'}]}]);
-    }
+    // Cancel and Back keep their explicit dissolved return to the exact parent.
   }
   return linked;
 }

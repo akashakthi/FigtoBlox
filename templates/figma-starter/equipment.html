@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>City Watch · Equipment input test</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;background:#e6eaf2;color:#10192b;font:700 clamp(14px,1.5vw,26px) Arial,sans-serif;display:grid;grid-template-rows:auto 1fr auto;--edge:max(3vw,env(safe-area-inset-left),env(safe-area-inset-right));--gap:clamp(8px,1vw,20px)}
+header,footer{display:flex;align-items:center;gap:var(--gap);padding:8px var(--edge);background:#192843;color:white}
+header{padding-top:max(8px,env(safe-area-inset-top));background:linear-gradient(114deg,#080e19 46%,#ffdf32 46% 47%,transparent 47%),radial-gradient(#345475 1px,transparent 2px) 0 0/10px 10px,#192843}
+h1,h2,p{margin:0}
+h1,h2,button{font:400 clamp(21px,2.3vw,48px) Impact,'Arial Narrow',sans-serif}
+h1{margin-right:auto}
+button{cursor:pointer;color:#080e19;background:linear-gradient(#fff47b,#ffda22);border:2px solid #080e19;box-shadow:inset 0 3px #fff9,inset 0 -5px #c7890c,0 4px 4px #131b2b42;min-height:48px;min-width:48px;padding:0 .6em .1em;transition:transform .12s}
+button:active{transform:translateY(2px)}
+button:focus-visible,body[data-input=controller] button:focus{outline:3px solid #00aaff;outline-offset:1px;z-index:2}
+button:disabled{filter:grayscale(1);cursor:default}
+main{min-height:0;display:grid;grid-template-columns:1.85fr 1fr;gap:3vw;align-items:center;width:min(100%,1900px);margin:auto;height:100%;padding:var(--gap) var(--edge)}
+#grid{display:grid;grid-template-columns:repeat(6,minmax(48px,1fr));gap:var(--gap);max-height:100%;overflow:auto;overscroll-behavior:contain;padding:5px;scroll-padding:6px;align-content:start}
+#grid button{padding:0;position:relative;aspect-ratio:1;width:100%;background-image:url(data:image/png;base64,/*ITEMS*/);background-size:600% 400%;box-shadow:none}
+#grid button[aria-pressed=true]{box-shadow:0 0 0 3px #ffce11,0 0 0 4px #080e19}
+#grid button[aria-pressed=true]:after{content:'✓';position:absolute;inset:0 auto auto 0;padding:0 .18em;background:#ffdf32;font:bold .8em Arial}
+#grid button.lock:before{content:'Lv. 12';color:white;background:#0b1625bb;position:absolute;inset:0;display:grid;place-items:center;font-size:.8em}
+article,dialog{padding:0;background:white;border:2px solid #0c1525;box-shadow:-5px 6px #33445b,0 10px 20px #10233d48}
+article{display:flex;flex-direction:column;max-height:100%;overflow:auto}
+h2{padding:.5em;background:linear-gradient(110deg,#c9d8ed 76%,transparent 110%),radial-gradient(white 1px,transparent 2px) 0 0/9px 9px,#bed0e7;overflow-wrap:anywhere}
+article p{margin:.5em 1em;display:flex;justify-content:space-between}
+article button{margin:.6em}
+#atk{color:#14672e}#spd{color:#ad2a23}
+footer{padding-bottom:max(8px,env(safe-area-inset-bottom));justify-content:space-between;font-size:max(13px,.8em)}
+a{color:#ffeb62}
+dialog{width:min(500px,90vw);text-align:center;opacity:0;transition:opacity .2s}
+dialog::backdrop{background:#020a18a8;backdrop-filter:blur(6px);opacity:0;transition:opacity .2s}
+dialog.shown,dialog.shown::backdrop{opacity:1}
+dialog h2{color:white;background:#243b60}
+dialog p{padding:1em}
+#choices{display:flex;flex-wrap:wrap;padding:14px;gap:12px;justify-content:center}
+#choices button{font-size:22px;min-width:95px}
+#choices button:not(:last-child){background:#72c1ff;box-shadow:inset 0 -5px #3376b4}
+@media(orientation:portrait){main{grid-template-columns:100%;grid-template-rows:1fr auto;gap:14px}article{max-height:46dvh}#grid{grid-template-columns:repeat(auto-fit,minmax(49px,1fr));align-self:start}#grid button{max-width:120px}footer{flex-wrap:wrap}}
+@media(max-height:450px){header{padding-block:4px}article p{margin:.35em .7em}article button{margin:.4em}main{grid-template-columns:1.6fr 1fr}h2{padding:.36em}}
+@media(prefers-reduced-motion:reduce){button,dialog,dialog::backdrop{transition:none}button:active{transform:none}}
+</style>
+<header><button id="back" aria-label="Back">←</button><h1>Equipment</h1><span id="hint"></span></header>
+<main>
+<div id="grid" aria-label="Inventory"></div>
+<article aria-live="polite">
+<h2 id="item"></h2>
+<p id="current"></p>
+<p>ATK <span id="atk"></span></p><p>SPD <span id="spd"></span></p>
+<button id="equip">Equip</button>
+</article>
+</main>
+<footer><span>City Watch · Input test · Simulated stats</span><a href="preview.html#hud">Return to HUD</a></footer>
+<dialog aria-labelledby="title"><h2 id="title"></h2><p id="message"></p><div id="choices"></div></dialog>
+<script>
+const names=/*NAMES*/;
+const el=id=>document.getElementById(id);
+const grid=el('grid'),equip=el('equip'),modal=document.querySelector('dialog');
+let selected=2,worn=0,closing=false,origin;
+const stats=i=>i===0?[18,12]:i===2?[24,10]:[15+i%11,9+i%7];
+function render(){
+  el('item').textContent=names[selected];
+  el('current').textContent='Using '+names[worn];
+  for(const [j,key] of ['atk','spd'].entries()){
+    const a=stats(worn)[j],b=stats(selected)[j],delta=b-a;
+    el(key).textContent=a+' → '+b+'  ('+(delta>0?'+':'')+delta+')';
+    el(key).style.color=delta===0?'#33445b':delta>0?'#14672e':'#ad2a23';
+  }
+  equip.disabled=selected===worn;equip.textContent=equip.disabled?'Equipped':'Equip';
+  Array.from(grid.children).forEach((n,i)=>n.setAttribute('aria-pressed',String(i===selected)));
+}
+function show(title,message,actions){
+  if(closing)return;
+  if(!modal.open){origin=document.activeElement;modal.showModal()}
+  el('title').textContent=title;el('message').textContent=message;
+  const choices=el('choices');choices.replaceChildren();
+  for(const [name,run] of Object.entries(actions)){
+    const b=document.createElement('button');b.textContent=name;b.onclick=run;choices.append(b);
+  }
+  choices.firstChild.focus();requestAnimationFrame(()=>{if(!closing&&modal.open)modal.classList.add('shown')});
+}
+async function dismiss(){
+  if(closing||!modal.open)return;
+  closing=true;const scroll=grid.scrollTop;
+  modal.classList.remove('shown');
+  await Promise.allSettled(modal.getAnimations().map(a=>a.finished));
+  modal.close();closing=false;
+  (origin?.isConnected&&!origin.disabled?origin:grid.children[selected]).focus({preventScroll:true});
+  grid.scrollTop=scroll;
+}
+modal.oncancel=e=>{e.preventDefault();dismiss()};
+function confirmEquip(){
+  if(equip.disabled||closing)return;
+  show('Equip '+names[selected]+'?','Simulate the inventory service response.',{
+    Cancel:dismiss,Reject:()=>show('Could not equip',names[worn]+' is still equipped.',{Back:dismiss,Retry:confirmEquip}),
+    Accept:()=>{worn=selected;render();show('Equipped',names[worn]+' is ready for patrol.',{Continue:dismiss})}
+  });
+}
+names.forEach((name,i)=>{
+  const b=document.createElement('button');b.setAttribute('aria-label',name);
+  b.style.backgroundPosition=(i%6)*20+'% '+Math.floor(i/6)*100/3+'%';
+  if(i===3)b.className='lock';
+  b.onclick=()=>{
+    b.focus({preventScroll:true});
+    if(i===3)return show('Item locked','Sun Bow unlocks at level 12.',{Back:dismiss});
+    selected=i;render();
+  };
+  grid.append(b);
+});
+equip.onclick=confirmEquip;
+el('back').onclick=()=>location.href='preview.html#hud';
+function mode(input){
+  document.body.dataset.input=input;
+  el('hint').textContent={keyboard:'Arrows · Enter · E · Esc',controller:'D-pad · A · X · B',touch:'Tap an item',mouse:'24 items'}[input];
+}
+function move(key){
+  if(closing)return;
+  const active=document.activeElement;
+  if(key==='Escape')return modal.open?dismiss():el('back').click();
+  if(key==='e'&&!modal.open&&!equip.disabled){equip.focus();return equip.click()}
+  if(key==='Enter')return active?.tagName==='BUTTON'?active.click():grid.children[selected].focus();
+  const controls=modal.open?el('choices'):grid;
+  const cols=modal.open?1:getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+  const steps={ArrowUp:-cols,ArrowDown:cols,ArrowLeft:-1,ArrowRight:1};
+  const i=Array.from(controls.children).indexOf(active);
+  if(!modal.open&&i>=0&&i+steps[key]>=names.length&&!equip.disabled)return equip.focus();
+  const next=i<0?(modal.open?0:selected):Math.min(controls.children.length-1,Math.max(0,i+steps[key]));
+  controls.children[next].focus();
+}
+document.addEventListener('pointerdown',e=>mode(e.pointerType==='touch'?'touch':'mouse'));
+document.addEventListener('keydown',e=>{
+  mode('keyboard');
+  if(e.key.startsWith('Arrow')||['e','Escape','Enter'].includes(e.key)&&e.target.tagName!=='A'){
+    e.preventDefault();if(!e.repeat||e.key.startsWith('Arrow'))move(e.key);
+  }
+});
+const buttons={0:'Enter',1:'Escape',2:'e',12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight'};
+let held=new Set();
+function readPad(){
+  const pad=navigator.getGamepads?.()?.[0];
+  const down=new Set(Object.keys(buttons).filter(k=>pad?.buttons[k]?.pressed));
+  for(const k of down)if(!held.has(k)){mode('controller');move(buttons[k])}
+  held=down;requestAnimationFrame(readPad);
+}
+render();mode('mouse');grid.children[selected].focus();readPad();
+</script>
+</html>

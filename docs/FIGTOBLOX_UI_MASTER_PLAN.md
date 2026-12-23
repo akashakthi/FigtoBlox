@@ -4,7 +4,7 @@
 
 **Repository** [akashakthi/FigtoBlox](https://github.com/akashakthi/FigtoBlox) · **Starting point** local 1.2 documentation and working tree
 
-**Next task** P5.2 · P3.5 remains open · [Release inventory and evidence](RELEASE_INVENTORY.md)
+**Next task** P5.4 · P3.5 remains open · [Release inventory and evidence](RELEASE_INVENTORY.md)
 
 A teammate should be able to start with a game idea or an existing Figma file, use one AI skill to explore layouts, choose a direction, build an editable interface, and verify it in Roblox Studio. A designer who only needs a brief, concept review or prototype should be able to stop there.
 
@@ -275,7 +275,7 @@ Use bounded scroll viewports, intentional Hug/Fill/Fixed sizing and regular grid
 
 ### Phase 4 evidence · City Watch
 
-- **Foundations and components** · The [component guide](../templates/figma-starter/SYSTEM.md) covers the measured Bag draft, normalized roles and proposed runtime feedback. In DummyUI, 05 holds 29 system variables, four text styles, six button states, four item states, interchangeable glyphs and an equipment panel. The comparison row is on 05.
+- **Foundations and components** · The [component guide](../templates/figma-starter/SYSTEM.md) covers the measured Bag draft, normalized roles and proposed runtime feedback. At the end of Phase 4, DummyUI contained 29 system variables, four text styles, six button states, four item states, interchangeable glyphs and an equipment panel. The comparison row is on 05.
 - **Propagation** · A temporary component copy and a separate two-variable collection changed the linked face from gold to blue. The instance also inherited the master opacity of 0.55 while the original gold stayed intact. Both temporary resources were removed. This did not test whole-file duplication.
 - **Preview before expansion** · A regular Equip instance produced a TextButton with an editable Oswald Bold TextLabel. The [equipment pattern](images/city-watch-equipment.png) produced 157 nodes including 26 TextButtons, 43 TextLabels, a ScrollingFrame, native six-column grid and vertical list. The three shadow warnings describe separate silhouettes. No font fallback warning appeared. The live preview predated the centered-pivot scroll fix. The rebuilt exporter passed the exact-fit and overflow fixtures locally. Recheck after reloading the plugin.
 - **Audit** · The library and patterns passed the structure audit across 41 instances, 31 controls, 24 slots, 74 labels and 258 solid paint bindings. Verified the empty filter state, long text, 999,999,999 credits, 9,999 units and the final row. The separate flat study on 08 has unique export names. Prototype mockups and worksheet examples retain independent styling.
@@ -286,10 +286,10 @@ Use bounded scroll viewports, intentional Hug/Fill/Fixed sizing and regular grid
 **Goal** Demonstrate W1–W10 on a real, reviewable example. A teammate can repeat the process with a different art direction.
 
 - [x] **P5.1 Write the prompt cookbook.** Include starting from scratch, continuing an approved file, auditing a reference, generating alternatives, choosing a hybrid, revising one component, prototyping, exporting and resuming. Specify expected outputs and where to stop.
-- [ ] **P5.2 Build the representative Hi-Fi screen.** Use the approved kit and actual instances. Compare against the chosen image at source size and thumbnail scale. Fix composition and legibility before adding detail or expanding to other screens.
-- [ ] **P5.3 Adapt by platform.** Produce the required variants and document reflow, safe zones, scroll behavior, focus order, shortcuts, glyphs and alternate inputs. Test input changes independently of screen dimensions.
+- [x] **P5.2 Build the representative Hi-Fi screen.** Use the approved kit and actual instances. Compare against the chosen image at source size and thumbnail scale. Fix composition and legibility before adding detail or expanding to other screens.
+- [x] **P5.3 Adapt by platform.** Produce the required variants and document reflow, safe zones, scroll behavior, focus order, shortcuts, glyphs and alternate inputs. Test input changes independently of screen dimensions.
 - [ ] **P5.4 Prototype complete tasks.** Wire overlays, opening and closing, selection, tabs, confirmation, scroll retention, cancel, retry and focus restoration. Read back reactions and exercise the flow in Figma Present. Label simulated outcomes.
-- [ ] **P5.5 Review and revise.** Capture issues by screen, severity, observed problem, player impact, fix and retest. Run the rubric below. Compare an alternative genre to catch a hardcoded default style.
+- [x] **P5.5 Review and revise.** Capture issues by screen, severity, observed problem, player impact, fix and retest. Run the rubric below. Compare an alternative genre to catch a hardcoded default style.
 - [ ] **P5.6 Deliver one vertical slice.** Preview a screen, send to an authorized test receiver, verify the receipt, inspect the hierarchy, compare matched captures, exercise controls in Play, reimport and check developer children. Document runtime work still required.
 
 ### Phase 5 evidence · City Watch
@@ -297,6 +297,12 @@ Use bounded scroll viewports, intentional Hug/Fill/Fixed sizing and regular grid
 Design lead · local main worktree · Windows. Use the approved Bag direction and existing DummyUI pages. Check the prompt package, native instances, device layouts, playable routes, rubric and a scoped Studio delivery independently.
 
 - P5.1 · [Nine prompts](../skills/figtoblox-ui/references/workflow/cookbook.md) with explicit outputs and stopping points.
+
+- P5.2 · [Bag](images/city-watch-bag.png) and [desktop](images/city-watch-desktop.png) checked at full size and 25%. Phase 5 expands the collection to 37 variables. The [atomic button matrix](images/city-watch-actions.png) contains six intents, seven states and six feedback pairs. The file now has 114 boards across the same ten pages.
+- P5.3 · [Eight viewport measurements and input tests](../templates/figma-starter/WORKFLOW.md). Keyboard, mouse, emulated touch and synthetic gamepad events tested independently of viewport size.
+- P5.4 · 236 click targets with explicit dissolves, five overlay entrances, two starting points and all 32 matching designs verified via the live Figma API. Local browser paths passed. Figma Present is pending because desktop app control was unavailable.
+- P5.5 · [Review, fixes and genre comparison](../templates/figma-starter/WORKFLOW.md#review-findings). No overall acceptance score until remaining live checks pass.
+- P5.6 · Preview only per owner. Equipment_panel produced 157 nodes, 27 images and three shadow warnings. No uploads, Studio transfer, receipt, Play or reimport. Defer these steps until requested.
 
 ### Platform and state test matrix
 

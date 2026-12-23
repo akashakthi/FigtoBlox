@@ -27,6 +27,12 @@ Open **preview.html** locally and choose **Play from HUD** or **Try inventory**.
 
 Use the labels under the three studies to open their details. The ten Compact sections contain the same 114 boards and additional component examples as Full. The prototype is a landscape flow. The separate device drafts demonstrate composition and input requirements.
 
+## Try the component library and device controls
+
+Open **Atomic Design / Interactive buttons** on 05. The bottom row has six resettable click examples. The component set above it is organized by intent and state. For screen use, override the label and give each instance its own action.
+
+Open **equipment.html** or choose **Test inputs** in the local preview. This independent browser exercise uses dummy stats and a scrollable inventory. It recognizes mouse, touch, keyboard and standard gamepad events. Press the arrows or D-pad to move, Enter or A to select, E or X to equip, and Escape or B to go back. Tap the locked bow, then close it. Scroll down, choose another item and cancel. Check focus and scroll before trying Reject → Retry → Accept. See [verification and decision notes](WORKFLOW.md).
+
 ## Try the example
 
 Open Equipment, select the turquoise Reef Blade in slot 03 and compare both stats. Select the locked bow in slot 04, then return. Equip and choose **Reject** to simulate a failed response. Check that slot 03 remains selected. Retry, choose **Accept**, and tap the success overlay. The new stats should be 24 and 10. Close the panel using the yellow arrow. Test Weapons, Armor, Charms and All separately.

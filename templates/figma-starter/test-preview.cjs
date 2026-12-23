@@ -54,6 +54,56 @@ const out=path.resolve(__dirname,'../../output');
   await click('Settings','settings0');await click('Low','settings2');await click('Done','hud');
   await click('Upgrade','upgrade');await click('Enhance','confirmUpgrade');
   await click('Enhance','upgraded');await click('Home','hud');
+  await page.goto(pathToFileURL(path.join(out,'figtoblox-starter/equipment.html')).href);
+  const measures=[];
+  for(const [width,height] of [[1366,768],[1920,1080],[2560,1080],[667,375],[844,390],[932,430],[390,844],[1024,768]]){
+    await page.setViewportSize({width,height});
+    const sample=await page.evaluate(()=>{
+      const rects=Array.from(document.querySelectorAll('main button,header button'),n=>n.getBoundingClientRect());
+      const grid=document.querySelector('#grid');
+      const first=rects[1],next=rects[2];
+      return [Math.floor(Math.min(...rects.flatMap(r=>[r.width,r.height]))),Math.round(next.left-first.right),
+        document.body.scrollWidth<=innerWidth+1&&document.body.scrollHeight<=innerHeight+1&&rects.at(-1).bottom<=innerHeight,
+        grid.scrollWidth<=grid.clientWidth+1,grid.scrollHeight>grid.clientHeight];
+    });
+    measures.push([width,...sample]);
+    assert.ok(sample[0]>=44&&sample[1]>=8&&sample[2]&&sample[3],JSON.stringify(measures));
+  }
+  console.log('Input test [width, target, gap, fits, grid fits, scroll]',JSON.stringify(measures));
+  await page.setViewportSize({width:844,height:390});
+  await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');
+  const dialog=page.locator('dialog');
+  await dialog.waitFor();await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Sun Bow');
+  await page.getByRole('button',{name:'Watch Flag'}).click();
+  const scroll=await page.locator('#grid').evaluate(g=>g.scrollTop);assert.ok(scroll>0);
+  await page.keyboard.press('e');await page.getByText('Cancel',{exact:true}).click();
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'equip');
+  assert.equal(await page.locator('#grid').evaluate(g=>g.scrollTop),scroll);
+  await page.getByRole('button',{name:'Reef Blade'}).click();
+  await page.keyboard.press('e');await page.getByText('Reject',{exact:true}).click();
+  await page.getByText('Retry',{exact:true}).click();
+  await page.getByText('Accept',{exact:true}).click();await page.getByText('Continue',{exact:true}).click();
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await page.locator('#current').textContent(),'Using Reef Blade');
+  assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Reef Blade');
+  await page.evaluate(()=>{window.pad={buttons:Array.from({length:16},()=>({pressed:false}))};
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[window.pad]});window.pad.buttons[15].pressed=true});
+  await page.waitForFunction(()=>document.body.dataset.input==='controller'&&document.activeElement.getAttribute('aria-label')==='Sun Bow');
+  await page.evaluate(()=>window.pad.buttons[15].pressed=false);
+  await page.locator('#grid button').first().click();
+  assert.equal(await page.locator('body').getAttribute('data-input'),'mouse');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('body').getAttribute('data-input'),'keyboard');
+  const phone=await browser.newPage({viewport:{width:667,height:375},hasTouch:true,reducedMotion:'reduce'});
+  await phone.goto(page.url());await phone.getByRole('button',{name:'Reef Blade'}).tap();
+  assert.equal(await phone.locator('body').getAttribute('data-input'),'touch');
+  await phone.tap('#equip');await phone.getByText('Cancel',{exact:true}).tap();
+  assert.equal(await phone.locator('dialog').isVisible(),false);
+  await phone.keyboard.press('ArrowRight');
+  assert.equal(await phone.locator('body').getAttribute('data-input'),'keyboard');
+  await phone.close();
   assert.deepEqual(errors,[]);
   if(defects.length)console.log(JSON.stringify(defects).slice(0,1200));
   assert.equal(defects.length,0);

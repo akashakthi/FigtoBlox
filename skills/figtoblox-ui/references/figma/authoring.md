@@ -2,7 +2,7 @@
 
 Treat the page map as a reference. Adapt it to the project and keep the page list short. For each requested screen and state, pair an editable Hi-Fi design with its playable counterpart. Show dialogs over their parent in the design gallery. Build recurring artwork, controls and panels from local masters and verify the instance links. Use a short dissolve on overlay entry and exit, including Cancel, Back, success and retry. Test motion in Present and honor reduced motion on the target platform.
 
- Start a small feature on one page with named sections. For a complete kit, use up to ten pages by default and omit unused groups. Add a page beyond this map only for a specific user request or an independent workflow that needs it. Never add blank separator pages, a page per device, or pages just for one worksheet, test, variant or state.
+Start a small feature on one page with named sections. For a complete kit, use up to ten pages by default and omit unused groups. Add a page beyond this map only for a specific user request or an independent workflow that needs it. Never add blank separator pages, a page per device, or pages just for one worksheet, test, variant or state.
 
 | Page | Keep together |
 |---|---|
@@ -36,3 +36,5 @@ For a raised anime RPG button, use one stable native button frame. Keep the labe
 Check the preview for UIShadow, inset flags and any separate Content Shadow image. An exported silhouette can require an image even when the foreground stays native. Compare the actual build before claiming runtime fidelity. Keep the fallback readable without shadow.
 
 For a multi-screen example, map entry, trigger, outcome and return target for each interactive state. Keep connected prototype frames together on one page. Give the HUD a named start. Make cancellation, insufficient materials, already claimed rewards and rejected transactions testable. Rehearse every branch from the start and check for dead ends. Keep platform drafts distinct from tested flows.
+
+Follow the [Atomic Design checklist](atomic-design.md) for reusable controls, intent and state properties, example interactions and acceptance checks.

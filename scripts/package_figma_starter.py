@@ -12,7 +12,7 @@ if __name__ == "__main__":
     subprocess.run(["node", "--test", str(source / "test.mjs")], cwd=root, check=True)
     subprocess.run(["node", str(source / "build.mjs")], cwd=root, check=True)
     archive = out.with_suffix(".zip")
-    files = ["manifest.json", "code.js", "preview.html", "README.md", "PRD.md", "SYSTEM.md"]
+    files = ["manifest.json", "code.js", "preview.html", "equipment.html", "README.md", "PRD.md", "SYSTEM.md", "WORKFLOW.md"]
     with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
         for name in files:
             bundle.write(out / name, "figtoblox-starter/" + name)

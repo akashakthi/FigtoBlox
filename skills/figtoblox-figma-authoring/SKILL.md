@@ -47,3 +47,7 @@ For each export specimen, explicitly choose `sizingMode` and `layoutPolicy`. Fit
 Read back hierarchy, class-driving tags, layout/sizing settings and dimensions. Capture the Figma specimen and inspect clipping and type fit. Preview the export and inspect expected classes, modifiers, resolved fonts, canvas policy and raster/layout warnings. Fix or document meaningful fallbacks before calling the specimen ready for conversion.
 
 Report Figma visual checks, blueprint checks and Studio checks separately. Sending needs the verified receiver and requested delivery scope; uploads need explicit image-upload authorization. Only an applied receipt establishes acknowledgement. Play/device input, scrolling and resizing still need their own verification.
+
+## Interactive component coverage
+
+Use the [shared Atomic Design checklist](../figtoblox-ui/references/figma/atomic-design.md) when building a kit. Separate intent (Primary, Secondary, Success, Danger, Warning, Neutral) from interaction (Default, Hover, Pressed, Focused, Selected, Loading, Disabled). Match supported states to the feature. Demonstrate hover, hold, activation and reset. Reuse bound instances in Hi-Fi and prototype screens, check overlay entry and exit fades, and verify focus and scroll restoration. Keep examples together on the existing Components page.

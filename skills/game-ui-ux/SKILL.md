@@ -43,3 +43,7 @@ Inspect generated artwork before assembly and record its origin. Keep decoration
 Look at screenshots at the source size and representative smaller/larger viewports. Judge panel geometry, text readability, clipping, alpha, safe areas, icon weight, primary action and dense content; fix the largest visible differences first. Check rapid repeated input, cancel/reopen, scroll position, controller focus restoration and reduced motion when in scope. Do not add decorative motion to satisfy a numeric effect quota.
 
 Report the Figma node/prototype link, chosen sizing policy, artwork provenance, native/hybrid boundary, import receipt, tests actually run and remaining device/visual gaps. Distinguish a measured 1:1 geometry result from per-pixel rendering, desktop Play from a physical phone, and a prototype adapter from general exporter capability.
+
+## Interactive component coverage
+
+Use the [shared Atomic Design checklist](../figtoblox-ui/references/figma/atomic-design.md) when building a kit. Separate intent (Primary, Secondary, Success, Danger, Warning, Neutral) from interaction (Default, Hover, Pressed, Focused, Selected, Loading, Disabled). Match supported states to the feature. Demonstrate hover, hold, activation and reset. Reuse bound instances in Hi-Fi and prototype screens, check overlay entry and exit fades, and verify focus and scroll restoration. Keep examples together on the existing Components page.

@@ -93,7 +93,7 @@ function arrange(section){
       pos++;
     }
   }
-  return {placements,width:page==='05'?4700:width,height:page==='05'?4520:height};
+  return {placements,width:page==='05'?8110:width,height:page==='05'?4520:height};
 }
 function kitValue(node,key){
   return node.getPluginData(key)||(node.getSharedPluginData&&node.getSharedPluginData('figtoblox',key))||'';
@@ -229,7 +229,7 @@ async function checkKit(f){
         if(model.color===blue&&(!accent||!color||!color.color||color.color.id!==accent.id))issues.push('Variable binding '+key);
       }
       if(model.to&&node.reactions.some(r=>r.trigger.type==='ON_CLICK'&&r.actions.some(a=>a.type==='NODE'&&(!a.transition||a.transition.type!=='DISSOLVE'||a.transition.duration<=0))))issues.push('Missing dissolve '+key);
-      if(model.to&&(!boards[model.to]||!node.reactions.some(r=>r.trigger.type==='ON_CLICK'&&r.actions.some(a=>a.destinationId===boards[model.to].id||a.type==='CLOSE'&&['confirmBuy','confirmUpgrade','short'].includes(spec.id)&&['Cancel_button','×'].includes(model.name)))))issues.push('Action '+key);
+      if(model.to&&(!boards[model.to]||!node.reactions.some(r=>r.trigger.type==='ON_CLICK'&&r.actions.some(a=>a.destinationId===boards[model.to].id))))issues.push('Action '+key);
     }
   }
   return {mode,boards:Object.keys(boards).length,issues};

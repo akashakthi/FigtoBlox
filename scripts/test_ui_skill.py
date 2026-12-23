@@ -10,6 +10,13 @@ from package_ui_skill import ROOT, build, contents
 
 
 class PortableSkillTests(unittest.TestCase):
+    def test_atomic_guide_and_prompts_travel_with_the_skill(self):
+        files = contents(self.skill)
+        guide = files["references/figma/atomic-design.md"].decode()
+        for word in ["Success", "Danger", "Pressed", "Focused", "Disabled", "Loading", "Click", "Present"]:
+            self.assertIn(word, guide)
+        self.assertEqual(files["references/workflow/cookbook.md"].count(b"## "), 9)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="figtoblox-ui-")
         self.addCleanup(temp.cleanup)

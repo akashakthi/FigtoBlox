@@ -136,7 +136,7 @@ for(const mode of ['compact','full']){
   });
 }
 
-load('system.js');
+load('system.js');load('atomic.js');load('library.js');
 test('all City Watch aliases resolve and text contrasts against light and dark surfaces',()=>{
   const data=vm.runInContext('({cwPalette,cwRoles,cwSpacing})',ctx);
   const order=new Set(Object.keys(data.cwPalette));
@@ -145,7 +145,7 @@ test('all City Watch aliases resolve and text contrasts against light and dark s
     order.add(role);
     assert.match(ctx.cwColor(role),/^#[0-9A-F]{6}$/);
   }
-  assert.equal(order.size+Object.keys(data.cwSpacing).length,29);
+  assert.equal(order.size+Object.keys(data.cwSpacing).length,37);
   const luma=role=>ctx.cwColor(role).slice(1).match(/../g).reduce((sum,hex,i)=>{
     const c=parseInt(hex,16)/255;
     return sum+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
@@ -172,7 +172,7 @@ for(const mode of ['compact','full']){
     await ctx.cwShare(f);
     for(const n of [f.root,...all(f.root)])n.getPluginData=()=>'';
     const buy=all(f.root).find(n=>ctx.kitValue(n,'ftbBoard')==='confirmBuy');
-    assert.equal(buy.children.find(n=>n.name==='Cancel_button').reactions[0].actions[0].type,'CLOSE');
+    assert.equal(buy.children.find(n=>n.name==='Cancel_button').reactions[0].actions[0].transition.type,'DISSOLVE');
     assert.equal(buy.children.find(n=>n.name==='Dim').effects[0].type,'BACKGROUND_BLUR');
     assert.equal(all(f.root).filter(n=>n.reactions.some(r=>r.actions.some(a=>a.navigation==='OVERLAY'))).length,5);
     assert.deepEqual(Array.from((await ctx.checkKit(f)).issues),[]);
@@ -252,4 +252,30 @@ test('a missing exit fade fails validation',async()=>{
   assert.equal(action.transition.type,'DISSOLVE');
   action.transition=null;
   assert.ok((await ctx.checkKit(f)).issues.some(t=>t.includes('Missing dissolve reward')));
+});
+
+test('action matrix covers all intents, valid transitions, noninteractive states and contrast',()=>{
+  const {intents,states}=vm.runInContext('({intents:actionIntents,states:actionStates})',ctx);
+  assert.deepEqual(Array.from(intents),['Primary','Secondary','Success','Danger','Warning','Neutral']);
+  assert.deepEqual(Array.from(states),['Default','Hover','Pressed','Focused','Selected','Loading','Disabled']);
+  const luma=name=>ctx.cwColor(name).slice(1).match(/../g).reduce((sum,h,i)=>{
+    const c=parseInt(h,16)/255;
+    return sum+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+  },0);
+  for(const roles of [...Object.values(vm.runInContext('actionColors',ctx)),['action/disabled','text/muted']]){
+    const [dark,light]=roles.map(luma).sort((a,b)=>a-b);
+    assert.ok((light+.05)/(dark+.05)>=4.5,roles.join(' '));
+  }
+  for(const state of states)for(const [,target] of ctx.actionEvents(state))assert.ok(states.includes(target));
+  for(const state of ['Loading','Disabled'])assert.equal(ctx.actionEvents(state).length,0);
+  assert.equal(ctx.actionEvents('Default').length,2);
+  const scenes=boards('full');
+  const actions=scenes.flatMap(b=>b.nodes.filter(n=>n.button).map(n=>ctx.actionVariant(n)));
+  for(const intent of intents)assert.ok(actions.some(a=>a.startsWith('Intent='+intent+',')));
+  assert.equal(ctx.actionVariant({text:'Reject'}),'Intent=Danger, State=Default');
+  assert.equal(ctx.actionVariant({text:'Claimed',state:'Disabled'}),'Intent=Primary, State=Disabled');
+  for(const b of scenes.filter(b=>b.id.startsWith('settings'))){
+    const close=b.nodes.find(n=>n.name==='Back_button');
+    assert.equal(ctx.cwFamily(close),'Navigation/Close');
+  }
 });

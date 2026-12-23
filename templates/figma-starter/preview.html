@@ -23,7 +23,7 @@ a.layer:active{transform:scale(.975)}
 ::view-transition-old(city-watch),::view-transition-new(city-watch){animation-duration:220ms;animation-timing-function:ease-in-out}
 @media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 </style>
-<header><b>FigtoBlox &nbsp; / &nbsp; City Watch</b><select id="jump" aria-label="Go to a frame"></select><a href="#01">Contents</a><a href="#08">Concepts</a><a href="#browse">Try inventory</a><a href="#hud">Play from HUD</a></header>
+<header><b>FigtoBlox &nbsp; / &nbsp; City Watch</b><select id="jump" aria-label="Go to a frame"></select><a href="#01">Contents</a><a href="#08">Concepts</a><a href="equipment.html">Test inputs</a><a href="#browse">Try inventory</a><a href="#hud">Play from HUD</a></header>
 <main id="viewport"><div id="canvas"></div></main>
 <script>
 /*KIT_SOURCE*/
@@ -65,6 +65,16 @@ function show(){
         boxShadow:'inset 0 4px 1px #ffffffba,inset 0 -'+v.depth+'px '+v.colors[2]+',0 '+v.shadow+'px '+v.shadow*.8+'px #10182860',
         top:(n.y+v.offset)+'px'});
       if(n.to)node.classList.add('pressable');
+    }
+    if(n.button&&b.width){
+      const variant=actionVariant(n),intent=variant.split(',')[0].split('=')[1];
+      const tones={Secondary:'#72C1FF',Success:'#13722C',Danger:'#B82C25',Warning:'#FFAA34',Neutral:'#EBF0F9'};
+      if(n.state!=='Disabled'&&tones[intent]){
+        node.style.background=tones[intent];
+        node.style.boxShadow='inset 0 5px #ffffff60,inset 0 -8px #0003,0 6px 8px #10182848';
+        node.style.color=['Success','Danger'].includes(intent)?'#fff':'#0b101a';
+      }
+      if(variant.endsWith('Selected'))node.style.borderLeftWidth='11px';
     }
     if(n.image){
       node.style.backgroundImage='url('+images[n.image]+')';

@@ -5,7 +5,11 @@ async function runKit() {
       await cwBuild(figma,true,register);
       await cwEnhance(figma);
       await cwPolish(figma);
+      await cwAtomic(figma,register);
+      await cwFeedback(figma);
       await cwLibrary(figma);
+      await cwUseActions(figma);
+      cwScroll(figma);
       await cwShare(figma);
     });
   }
@@ -13,6 +17,7 @@ async function runKit() {
   if(!result.issues.length){
     const audit=await cwAudit(figma);
     result.issues.push(...audit.issues);
+    if(!result.issues.length)result.issues.push(...await cwScreenAudit(figma),...await cwActionAudit(figma));
   }
   if(result.issues.length){
     console.warn(result.issues);

@@ -52,7 +52,7 @@ Use the [prompt cookbook](references/workflow/cookbook.md) for copyable requests
 
 - Discover and Plan → [game and feature brief](references/workflow/discovery.md).
 - Explore → [style, composition and layout examples](references/knowledge/visual-direction.md).
-- Design System and Design → [editable components](references/figma/authoring.md).
+- Design System and Design → [editable components](references/figma/authoring.md) and the [Atomic Design checklist](references/figma/atomic-design.md). For shared UI kits, separate button intent from state, demonstrate hover, press, click and reset, and verify each Hi-Fi and prototype instance.
 - Prototype, Review and Improve → [interaction and devices](references/platforms/interaction.md).
 - Export, Verify or connection recovery → [delivery](references/roblox/connection.md).
 - Interactive Design, Prototype, Improve and Full Workflow → [UI motion](references/roblox/motion.md). Include native hover, focus, press, release and panel transitions by default when creating interactive Roblox UI. Apply them only to the requested controls and verify the full blueprint. For static-only work skip motion. During export-only work inspect existing metadata and report gaps before making any additional edit.

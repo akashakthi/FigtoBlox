@@ -4,6 +4,7 @@ function cwFamily(s){
   if(s.button)return 'Action/'+(s.state==='Disabled'?'Disabled':s.tone==='blue'?'Secondary':'Primary');
   if(s.image==='menu')return 'Menu/'+menuLabels[s.tile];
   if(s.image==='items')return 'Gear/'+catalog[s.tile];
+  if(s.name==='Back_button'&&s.w===105)return 'Navigation/Close';
   if(['Back_button','Close_button_close'].includes(s.name))return 'Navigation/'+(s.name==='Back_button'?'Back':'Exit');
   if(['Quest row','Offer','Window','Sheet','Left sheet','Preferences'].includes(s.name))
     return 'Surface/'+(s.name==='Window'&&s.w>1500?'Result':s.name);
@@ -56,7 +57,7 @@ async function cwLibrary(f,filter){
     t.characters=content;t.fills=[paint('#132946')];t.resize(width,size*1.6);t.x=x;t.y=y;
   }
   const areas={Menu:[68,208,12,168,166],Gear:[68,538,12,168,185],Action:[2220,200,3,700,166],
-    Navigation:[2220,514,2,370,170],Surface:[2220,882,3,716,243]};
+    Navigation:[2220,514,3,370,170],Surface:[2220,882,3,716,243]};
   for(const [key,label,x,y] of [['Menu','01   /   HUD & RESOURCES',68,64],['Gear','02   /   INVENTORY',68,404],
     ['Action','03   /   ACTIONS',2220,64],['Navigation','04   /   NAVIGATION',2220,398],['Surface','05   /   PANELS & RESULTS',2220,750]])
     note('Heading '+key,label,x,y,50,2010);
@@ -129,4 +130,58 @@ async function cwLibrary(f,filter){
     }
   }
   return {masters:masters.size,count};
+}
+
+// Leave the action and comparison pinned. Keep a little of row four visible.
+function cwScroll(f){
+  const scenes=cwScenes(f);
+  for(const id of Object.keys(states)){
+    const frame=scenes[id];
+    if(frame.children.some(n=>n.name==='Items_scroll'))continue;
+    const nodes=frame.children;
+    const first=nodes.findIndex(n=>n.name==='Selected'||n.name==='Border 1');
+    const last=nodes.findIndex(n=>n.name==='Item24_img');
+    if(first<0||last<first)throw Error('Missing slot grid on '+id);
+    const scroll=f.createFrame();
+    frame.insertChild(first,scroll);
+    scroll.name='Items_scroll';scroll.fills=[];scroll.clipsContent=true;
+    scroll.resize(1010,600);scroll.x=302;scroll.y=128;
+    for(const n of nodes.slice(first,last+1)){
+      const x=n.x-scroll.x,y=n.y-scroll.y;
+      scroll.appendChild(n);n.x=x;n.y=y;
+    }
+    scroll.overflowDirection='VERTICAL';
+  }
+}
+async function cwScreenAudit(f){
+  const variants=cwActions(f);
+  const issues=[], scenes=cwScenes(f),defs=compose('full',defaults()).topics.flatMap(t=>t.boards);
+  const shelf=cwFind(f,'18').parent.children.find(n=>n.name==='City Watch / Screen components');
+  if(!shelf)return ['Missing screen components'];
+  const base=cwFind(f,'18').parent.children;
+  const buttons=base.find(n=>kitValue(n,'cwKey')==='Buttons'),slots=base.find(n=>kitValue(n,'cwKey')==='Slots');
+  const masters=new Map(shelf.children.filter(n=>n.type==='COMPONENT').map(n=>[n.name,n]));
+  for(const n of shelf.children)if(n.x+n.width>shelf.width+1||n.y+n.height>shelf.height+1)issues.push('Shelf bounds '+n.name);
+  for(const b of defs){
+    if(!designSpec(b)&&!(b.id in menuScreens||b.id in states||b.id in filters))continue;
+    const frame=scenes[b.id],layers=cwLayerList(frame);
+    if(b.id in states){
+      const grid=frame.children.find(n=>n.name==='Items_scroll');
+      if(!grid||grid.overflowDirection!=='VERTICAL'||!grid.clipsContent||!grid.children.some(n=>n.y+n.height>grid.height))issues.push('No scroll '+b.id);
+    }
+    for(const [i,s] of b.nodes.entries()){
+      const n=layers[i],family=cwFamily(s),tag=b.id+' / '+s.name;
+      if(designSpec(b)&&n.reactions.some(r=>r.trigger.type==='ON_CLICK'))issues.push('Playable copy '+tag);
+      if(!family)continue;
+      const device=/^hi[0-4]$/.test(b.id);
+      const main=n.type==='INSTANCE'&&await n.getMainComponentAsync();
+      const expected=device&&s.image==='items'?slots.children[s.tile===2?1:0]:s.button?variants.get(actionVariant(s)):masters.get(family);
+      if(!main||main.remote||!expected||main.id!==expected.id)issues.push('Wrong master '+tag);
+      if(s.button){
+        const label=n.findOne(c=>c.name==='Label');
+        if(!label||label.characters!==s.text||label.hasMissingFont)issues.push('Button override '+tag);
+      }
+    }
+  }
+  return issues;
 }

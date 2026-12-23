@@ -49,3 +49,7 @@ Capture specimens at a useful scale. Check shape, type fit, contrast, clipping, 
 Keep an ID ledger for longer tasks in the current project's output folder: document/session, source nodes, tokens, styles, components, specimen IDs and completed checks. Avoid duplicate creation after timeouts or context loss; inspect before retrying.
 
 Report the system link, what is proposed versus source-derived, resolved font choices, preview findings and remaining checks. Figma capture and blueprint checks do not establish Studio rendering, interactive scrolling or device performance.
+
+## Interactive component coverage
+
+Use the [shared Atomic Design checklist](../figtoblox-ui/references/figma/atomic-design.md) when building a kit. Separate intent (Primary, Secondary, Success, Danger, Warning, Neutral) from interaction (Default, Hover, Pressed, Focused, Selected, Loading, Disabled). Match supported states to the feature. Demonstrate hover, hold, activation and reset. Reuse bound instances in Hi-Fi and prototype screens, check overlay entry and exit fades, and verify focus and scroll restoration. Keep examples together on the existing Components page.

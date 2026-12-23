@@ -74,6 +74,14 @@ The example follows **00 Overview → 01 References → 02 Flow → 03 Wireframe
 
 In Figma Desktop, open **FigtoBlox — Roblox UI Bridge**. The separate Figma Desktop Bridge is a legacy integration. Keep existing plugin IDs, MCP tool names, blueprint formats and Studio ownership attributes intact.
 
+## Try the interactive UI kit
+
+[Open the button matrix in Figma](https://www.figma.com/design/pwcWKmg9GssDEukgneNX6M/DummyUI?node-id=11-5844) and select Present. Hover, hold and click an example in the bottom row. Click again to reset. The [Atomic Design guide](skills/figtoblox-ui/references/figma/atomic-design.md) explains how to adapt the components.
+
+![Six button intents and seven states with a live feedback row](docs/images/city-watch-actions.png)
+
+[Bag](docs/images/city-watch-bag.png) · [Desktop adaptation](docs/images/city-watch-desktop.png) · [Reward](docs/images/city-watch-reward.png) · [Purchase](docs/images/city-watch-purchase.png)
+
 ## Prepare an editable handoff
 
 Use descriptive names and keep text and controls separate from artwork. For example, use `Equip_button`, `Equipment_panel`, `Close_button_close`, `Items_scroll`, `ItemCards_grid` and `Artwork_img`. Keep the image tag on artwork only. A parent tagged for baking can flatten controls. Inspect the blueprint before sending. See [export review](docs/QUALITY_REVIEW_GUIDE.md) and [responsive layout and motion](docs/RESPONSIVE_MOTION_GUIDE.md).
