@@ -32,3 +32,14 @@ test('slow INIT cannot reset a newer mode or layout selection',async()=>{
  await s.figma.ui.onmessage({type:'SET_SIZING_MODE',sizingMode:'offset',layoutPolicy:'design',mode:'visual'});
  release();await init;assert.equal(seen.at(-1).mode,'visual');assert.equal(seen.at(-1).sizingMode,'offset');assert.equal(s.messages.find(m=>m.type==='EXPORT_SETTINGS').layoutPolicy,'design');
 });
+
+test('a late INIT cannot restore ON after a newer OFF',async()=>{
+ let release;
+ const hold=new Promise(r=>release=r);
+ const s=sandbox({getAsync:async key=>{if(key.startsWith('figtoblox_bridge_enabled'))await hold;return true;},setAsync:async()=>{}});
+ const init=s.figma.ui.onmessage({type:'INIT'});
+ await s.figma.ui.onmessage({type:'SET_BRIDGE_ENABLED',enabled:false,requestId:9});
+ release();await init;
+ assert.equal(vm.runInContext('exportBridgeEnabled',s.ctx),false);
+ assert.ok(!s.messages.some(m=>m.type==='BRIDGE_SETTINGS'&&m.enabled));
+});

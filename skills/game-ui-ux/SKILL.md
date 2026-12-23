@@ -9,6 +9,14 @@ Create an interface that belongs to the game's world and helps the player act qu
 
 Read the project's README/current UI, the user's brief and actual assets first. Identify the screen's purpose, primary player action, input devices, art direction, authoritative data and target viewport. Reuse established tokens and controller/presenter pipelines. Ask only for information that blocks the requested result; state reasonable assumptions and continue.
 
+## Ask about style before designing a new UI
+
+Start with a short, plain-language question if the user has not supplied a style. “What should it feel like? You can share a screenshot, sketch, Figma link or a few words. What do you want to keep or avoid?” Match the user's language. Use an existing choice or approved reference directly. Avoid asking people to name fonts, design frameworks or hex values.
+
+If they are unsure, make two or three original visual examples for the same game action. Describe the trade-offs in everyday language and let them choose or combine details. If they supply a reference, identify its distinctive shapes, spacing, materials, icon style and hierarchy. Preserve what they like while using the project's real features.
+
+After style selection, compare several structurally different layout concepts with the same content. Show them before committing to a final palette, typography, tokens, Atomic Design components or full screens. Record the selection, then build a small specimen before scaling up. Respect an already approved layout or an explicit request to delegate the choice. Setup, review and export tasks do not restart visual discovery.
+
 ## Choose the design mode
 
 **Reference recreation:** measure the supplied image's canvas, panel bounds, rows, type, spacing and artwork. Keep that reference as the visual target. Do not replace it with a generated design just because image generation is available. Choose native, hybrid or raster deliberately; disclose which content remains artwork and which is editable. A raster background with interactive overlays is a hybrid prototype, not proof of native typography/layout parity.
@@ -17,7 +25,9 @@ Read the project's README/current UI, the user's brief and actual assets first. 
 
 For either mode, read [game interaction and layout](references/game-patterns.md) for HUD density, touch/gamepad navigation, scroll behavior and state coverage. Keep the composition readable before adding motion. Game-appropriate gradients, material textures, frames, repeated inventory cards and rarity ornaments are legitimate when they carry information; website house-style bans are not global game UI rules.
 
-When the user requests generated icons, ornaments or backgrounds, use the imagegen skill/tool for those decorative assets and inspect them before assembly. Keep them as separate layers; text, content rows, buttons and scrolling remain editable. Do not substitute crude programmatic shapes for requested illustrated artwork, or hide a flattened screenshot behind controls while describing the result as a from-zero remake.
+When a design needs a concrete example, create a small original UI specimen, [layout sketch](references/equipment-example.md), concept image or missing decorative asset without waiting for a separate request. Use the available image generation tool when illustration helps. Compare genuinely different layouts with the same content and let the designer choose before finalizing a new direction. If image generation is unavailable, show a labeled sketch and record what remains. A supplied approved reference stays the visual target.
+
+Inspect generated artwork before assembly and record its origin. Keep decoration separate from editable text, rows, buttons and scrolling. Example generation does not authorize changing a live file, uploading or sending to Studio. Respect explicit audit-only and no-generation scopes.
 
 ## Build in Figma, prototype, then export
 

@@ -9,7 +9,9 @@ Use the `figtoblox` MCP for the local Figma exporter → HTTP bridge → Studio 
 
 For designing a game UI from zero or recreating a supplied reference in Figma, read the installed [game-ui-ux skill](../game-ui-ux/SKILL.md). Use [juice-animation](../juice-animation/SKILL.md) for feedback timing and motion decisions. This skill handles conversion and delivery evidence.
 
-Find the repository path in [references/local-install.md](references/local-install.md) when installed. For setup or offline recovery read [references/setup.md](references/setup.md).
+The installer records the repository path in `references/local-install.md` on the target computer. For setup or offline recovery read [references/setup.md](references/setup.md).
+
+For a clone-and-setup request, follow `docs/START_HERE.md` in the repository if present. Select the requested client only, preserve existing configuration and distinguish skill discovery, bridge availability, Figma roundtrip and Studio receiver readiness. Guide the user through any remaining login or interactive permission step. Finish with a read-only preview. For a fresh UI request, use the game UI skill's style question and visual examples before defining tokens or components.
 
 ## Inspect and identify
 
@@ -17,6 +19,10 @@ Find the repository path in [references/local-install.md](references/local-insta
 - Multiple Figma files can stay open with a FigtoBlox exporter in each. The registered session transport has one queue per panel, exact session replies and no shared dispatch broadcast. Prefer one panel per file; duplicate names/panels require an explicit session. Old plugin builds only support the legacy single-panel path and need reload.
 - Use the returned canonical `documentKey` (file key or persistent local document ID), `sessionId`, verified `nodeId`, and explicit Studio `receiverId`. Names are compatibility aliases only when unambiguous. Sessions/receiver IDs change on reload; inspect current identities before sending. Match the intended Studio via place information/selection when several are open.
 - Setup requests do not authorize redesigning existing files. For live tests, create an isolated named test frame and preserve source designs.
+
+## Optional image uploads
+
+For Roblox API key, .env or upload-access requests, follow [local image upload setup](references/image-uploads.md). Guide the owner through Creator Hub and private entry. Never request, read or echo the key. Check only the readiness Boolean. Keep setup, preview, upload and Studio delivery separate. The manual Send button may upload once configured.
 
 ## Preview and send
 

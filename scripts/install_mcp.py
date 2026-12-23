@@ -9,6 +9,7 @@ import re
 import shutil
 import tomllib
 import yaml
+from package_ui_skill import contents
 
 
 def backup_write(path, content):
@@ -75,11 +76,13 @@ def update_hermes(path, node, server):
 
 
 def install_skill(repo, home):
-    for name in ("figtoblox", "juice-animation", "game-ui-ux"):
+    for path, data in contents((repo / "skills" / "figtoblox-ui").resolve()).items():
+        backup_write(home / "skills" / "figtoblox-ui" / path, data.decode("utf-8"))
+    for name in ("figtoblox", "juice-animation", "game-ui-ux", "figtoblox-design-system", "figtoblox-figma-authoring"):
         source = repo / "skills" / name
         destination = home / "skills" / name
         for file in source.rglob("*"):
-            if file.is_file():
+            if file.is_file() and "__pycache__" not in file.parts:
                 backup_write(destination / file.relative_to(source), file.read_text(encoding="utf-8"))
     destination = home / "skills" / "figtoblox"
     backup_write(destination / "references" / "local-install.md", "# Local installation\n\nRepository: `" + str(repo) + "`\n\nMCP server: `" + str(repo / "mcp-server" / "server.mjs") + "`\n")
@@ -104,7 +107,7 @@ def main():
     for config, update, home in configs:
         update(config, node, server)
         install_skill(repo, home)
-        print("Installed figtoblox MCP and skills (figtoblox, juice-animation, game-ui-ux): " + str(config))
+        print("Installed figtoblox MCP and skills (figtoblox-ui, figtoblox, juice-animation, game-ui-ux, figtoblox-design-system, figtoblox-figma-authoring): " + str(config))
 
 
 if __name__ == "__main__":

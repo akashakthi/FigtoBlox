@@ -72,3 +72,32 @@ test('panel cascade recipe saves actual node metadata and rolls back a partial s
   children[1].setPluginData=(key,value)=>{if(failOnce){failOnce=false;throw Error('Fixture save failure');}stores[1].set(key,value);};
   await e.ctx.figma.ui.onmessage(request);assert.equal(messages.at(-1).type,'MOTION_ERROR');assert.deepEqual(stores.map(s=>s.get('figtoblox_motion')),before);
 });
+
+test('portable UI recipes survive MCP validation, plugin storage and blueprint export', async () => {
+  const recipes = JSON.parse(fs.readFileSync(new URL('../../skills/figtoblox-ui/references/roblox/motion.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(recipes).sort(), ['button','compactButton','drawer','panel','reward']);
+  for (const [role, motions] of Object.entries(recipes)) {
+    const e = exporter();
+    const isButton = /button/i.test(role);
+    if (!isButton) e.node.name = 'Shop_panel';
+    const bridge = {async exportNode(options, documentKey) {
+      assert.equal(documentKey, 'test-doc');
+      assert.equal(options.action, 'setMotion');
+      e.ctx.options = options;
+      await vm.runInContext('setNodeMotions(options.nodeId, options.motions)', e.ctx);
+      return e.build({sizingMode:'scale', layoutPolicy:'fit'});
+    }};
+    const response = await callTool(bridge, 'figtoblox_set_motions', {documentKey:'test-doc',nodeId:e.node.id,motions});
+    const {blueprint} = JSON.parse(response.content[0].text);
+    assert.deepEqual(blueprint.motions, Motion.validateList(motions,e.node.id), role);
+    if (isButton) {
+      assert.match(blueprint.root.className, /Button$/);
+      const {scaleTo, pressScale} = blueprint.motions[0].parameters;
+      assert.ok(scaleTo > 1 && pressScale < 1);
+      const m = blueprint.motions[0];
+      assert.equal(Motion.evaluate(m, m.durationMs, 'hover').scale, scaleTo);
+      assert.equal(Motion.evaluate(m, m.durationMs, 'press').scale, pressScale);
+      assert.equal(Motion.evaluate(m, m.durationMs, 'rest').scale, 1);
+    }
+  }
+});

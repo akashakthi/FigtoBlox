@@ -1,4 +1,4 @@
-# FigtoBlox MCP — Codex dan Hermes
+# FigtoBlox Bridge — local MCP for Codex and Hermes
 
 Konektor ini memakai pipeline yang sudah ada:
 
@@ -10,6 +10,12 @@ Codex / Hermes
   → blueprint + PNG → bridge-local
   → Studio importer FigtoBlox → receipt apply
 ```
+
+## Bridge startup and recovery
+
+On the default local connection, starting the MCP server checks the service identity on `127.0.0.1:8790`. It reuses a healthy bridge and launches a background bridge on connection refusal. A bridge-dependent tool call repeats this check. An unrelated or unresponsive listener is left alone. The bridge can stay running when the client exits. Set `FIGTOBLOX_AUTOSTART=0` in the MCP process environment and restart the client to manage the service yourself. An explicit `FIGTOBLOX_BRIDGE_URL` also uses manual startup. The diagnostic probe never starts a bridge. A session may remain listed for up to 120 seconds after polling stops. For a live check use the exact document and session with `probeFigma: true`. The connector allows 15 seconds for the reply. If it expires, bring that file and the exporter to the foreground and repeat the read-only check.
+
+After an update, restart the MCP integration and reopen the development plugin in the intended file. ON retries failed registration automatically when the service becomes available. OFF stops polling for that panel and retries an unconfirmed disconnect twice. It leaves other files and the bridge running. Figma alone cannot launch Node. Without a local MCP client, check port 8790 first. If unused, run `node bridge-local/server.mjs` or open `start-bridge.bat` on Windows.
 
 Plugin **Figma Desktop Bridge** di `figma-desktop-bridge/` tetap merupakan jalur WebSocket terpisah. Untuk MCP ini, jalankan **FigtoBlox — Roblox UI Bridge** dari `figma-plugin/manifest.json`. Konektor tidak memerlukan server `figma-console` tambahan.
 
@@ -24,7 +30,7 @@ node figma-plugin/build.mjs
 python scripts/install_mcp.py --node "C:/Program Files/nodejs/node.exe"
 ```
 
-Installer menemukan Codex dari `CODEX_HOME` atau `~/.codex`, serta Hermes dari `HERMES_HOME`, `~/.hermes`, atau `%LOCALAPPDATA%/hermes`. Override tersedia lewat `--codex-home` dan `--hermes-home`. Installer memerlukan config client yang sudah ada, memverifikasi konfigurasi lain tetap sama secara semantik, membuat backup saat berubah, dan memasang skill `figtoblox`, `juice-animation` dan `game-ui-ux` pada kedua client. Lihat [katalog dan contoh penggunaan](../skills/README.md).
+Installer menemukan Codex dari `CODEX_HOME` atau `~/.codex`, serta Hermes dari `HERMES_HOME`, `~/.hermes`, atau `%LOCALAPPDATA%/hermes`. Override tersedia lewat `--codex-home` dan `--hermes-home`. Installer memerlukan config client yang sudah ada, memverifikasi konfigurasi lain tetap sama secara semantik, membuat backup saat berubah, dan memasang skill `figtoblox-ui`, `figtoblox`, `juice-animation`, `game-ui-ux`, `figtoblox-design-system` dan `figtoblox-figma-authoring` pada kedua client. Dua skill terakhir mengadaptasi fondasi/komponen serta Plugin API untuk naming, Auto Layout, sizing, scroll dan font Roblox; tetap memakai MCP FigtoBlox existing. Lihat [katalog dan contoh penggunaan](../skills/README.md).
 
 Entrypoint MCP adalah `mcp-server/server.mjs` dengan path absolut dan command Node absolut. Codex memakai `[mcp_servers.figtoblox]`; Hermes memakai `mcp_servers.figtoblox`. Timeout tool 240 detik mengakomodasi export/upload. [Dokumentasi MCP Codex](https://developers.openai.com/codex/mcp) menjelaskan registrasi stdio dan `config.toml`.
 
@@ -32,7 +38,7 @@ Untuk client yang sudah berjalan, reload integrasi MCP atau mulai sesi baru agar
 
 ## Menjalankan dan menguji
 
-1. Jalankan `node bridge-local/server.mjs` sekali. Startup bridge tidak mengubah desain atau menjalankan restyle otomatis.
+1. Check the bridge as described above before starting another copy. Startup bridge tidak mengubah desain atau menjalankan restyle otomatis.
 2. Login Figma Desktop sendiri bila diminta, import `figma-plugin/manifest.json`, jalankan exporter FigtoBlox di setiap file yang ingin diedit. Gunakan build baru untuk [routing multi-file](MULTIFILE_FIGMA.md); pilih documentKey/sessionId dari listing. Plugin lama hanya mendukung satu panel legacy.
 3. Pasang importer via `install-studio-plugin.ps1`. Buka place uji di Studio Edit mode, buka panel FigtoBlox, izinkan HTTP plugin, aktifkan Live Sync + Auto-Sync.
 4. Jalankan `node mcp-server/probe.mjs` untuk listing/status. Untuk roundtrip, tambah `--figma --document <documentKey> --session <sessionId>` bila beberapa panel aktif. HTTP online berbeda dari Figma connected; receiver kosong berarti Studio belum polling.
@@ -52,7 +58,7 @@ Untuk client yang sudah berjalan, reload integrasi MCP atau mulai sesi baru agar
 | `figtoblox_transfer_status` | Receipt revisi tertentu |
 | `figtoblox_execute_figma` | Script Plugin API dalam dokumen terverifikasi |
 | `figtoblox_capture_figma` | PNG node untuk QA source |
-| `figtoblox_motion_presets` | Sembilan preset motion, parameter default dan budget |
+| `figtoblox_motion_presets` | Current [motion presets](../shared/motion-presets.json), default parameters and limits |
 | `figtoblox_set_motions` | Simpan/hapus metadata motion pada satu node Figma, tanpa mengirim ke Studio |
 
 Preview/send menerima `sizingMode: "scale" | "offset"`. Panduan toggle, preview panel, artwork dan animated export: [RESPONSIVE_MOTION_GUIDE.md](RESPONSIVE_MOTION_GUIDE.md).

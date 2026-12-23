@@ -1,6 +1,6 @@
 # Juice Rulebook adaptation
 
-Source: user attachment `C:/Users/akama/Downloads/Juice-Rulebook (1).pdf`, **JUICE — How we make our games feel good**, studio rulebook v1, September 2026, 9 PDF pages. Read in full; timing diagram on PDF page 4 visually checked. SHA-256: `15245b60c9447e9c662d252884fa30648cf09d5cecbf3fe8b5091808ee2bb68d`.
+Source: user attachment **JUICE — How we make our games feel good**, studio rulebook v1, September 2026, 9 PDF pages. Read in full; timing diagram on PDF page 4 visually checked. SHA-256: `15245b60c9447e9c662d252884fa30648cf09d5cecbf3fe8b5091808ee2bb68d`.
 
 This is a task-focused paraphrase, not a replacement license or a claim that FigtoBlox implements all seven feedback channels.
 

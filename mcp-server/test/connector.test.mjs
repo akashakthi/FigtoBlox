@@ -234,3 +234,20 @@ test('connection endpoint pauses only its Figma session and permits reconnect',a
  assert.ok((await get('/api/mcp/status')).figmaDocuments.some(d=>d.sessionId===session.sessionId));
  await post('/api/figma/connection',{...session,enabled:false,revision:3});
 });
+
+test("a slow exporter gets a read-only probe window and an expired session stays unverified", async () => {
+  const slow = {
+    request: async () => ({ok:true}),
+    execute: async (_code, key, timeout, session) => {
+      assert.equal(key, "test-doc");
+      assert.equal(session, "fixture-session");
+      assert.equal(timeout, 15000);
+      throw Error("Figma request expired.");
+    }
+  };
+  const status = unpack(await callTool(slow, "figtoblox_status", {
+    probeFigma:true, documentKey:"test-doc", sessionId:"fixture-session"
+  }));
+  assert.equal(status.figma.connected, false);
+  assert.match(status.figma.recovery, /foreground/);
+});

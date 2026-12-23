@@ -1,221 +1,87 @@
-# FigtoBlox — Private Figma ↔ Roblox Studio UI Bridge
+# FigtoBlox
 
-**1.2 · 10 November 2026:** status koneksi menunggu registrasi dokumen, acknowledgement setting + Reconnect, preview selection berurutan, review native/PNG + responsive + perubahan ekspor, receipt import Studio, dan pembanding PNG lokal. Motion bertambah menjadi 12 preset dengan Cubic/Back/Spring serta recipe button/pop/cascade; transisi bisa diinterupsi dari pose terakhir. [Panduan quality review](docs/QUALITY_REVIEW_GUIDE.md), [plan dan bukti tes](docs/IMPROVEMENT_PLAN_2026-11-10.md). Bukti otomatis/engine terisolasi dipisahkan dari penerimaan visual di Figma/Studio dan perangkat fisik.
+Turn a game idea into editable Figma screens, then preview and import them in Roblox Studio. Work with a local AI assistant or use the two plugins manually. No API key is needed for the first preview.
 
-**Status 1.2:** implementasi dan build selesai; 51 tes otomatis, tiga regresi panel browser, pembanding PNG, dan 14 cek engine terisolasi lolos. Plugin Studio sudah disalin ke folder plugin lokal. Verifikasi visual Figma → Studio, reproduksi toggle di Figma asli, serta pengujian perangkat fisik masih pending. Buka ulang plugin Figma dan restart Studio setelah pekerjaan/Play selesai untuk memuat versi baru.
+[Setup guide](docs/START_HERE.md) · [Copy a prompt](skills/figtoblox-ui/references/workflow/cookbook.md) · [Share with your team](docs/QUICKSTART_MESSAGE.md) · [Troubleshooting](docs/MCP_CONNECTOR.md)
 
-Polish 1.1: native Grid/Wrap/flex, Hug dalam Offset/Constraints, scroll dinamis, mixed RichText, layered artwork/mask/shadow, diagnostics Fix/Reset, ZIP handoff, Assets gallery/history dan transaksi import. [Panduan, batas fitur dan bukti pengujian](docs/POLISH_GUIDE.md). Scroll dan motion pada Achievement sudah diuji di Play; ZIP lewat bridge aktif, gallery dan ketahanan Live masih perlu verifikasi lanjutan.
+## From idea to Roblox in six steps
 
-**FigtoBlox** adalah *toolchain* pribadi untuk mengonversi desain UI dari **Figma** menjadi hierarki instance **Roblox Studio** (`ScreenGui`, `SurfaceGui`, `BillboardGui`) yang tetap *editable*, mendukung *auto-upload* gambar via Roblox Open Cloud, serta memiliki fitur **Live Sync (In-Place Diffing)** yang mempertahankan *script* dan child tambahan developer. Properti UI yang dikelola importer mengikuti ekspor dan dapat menimpa edit manual pada properti tersebut.
+1. **Get the project.** Clone this repository or download its ZIP and extract it. Open the project folder in your AI coding assistant or follow the manual setup below.
+2. **Connect your tools.** Install the FigtoBlox UI skill, Figma exporter and Roblox Studio importer. For AI control, connect the local MCP server. Start with a read-only preview.
+3. **Describe your game.** Share a list of screens, a game design document (GDD), a UI plan or a short description. Include your preferred style. Browse [Game UI Database](https://www.gameuidatabase.com/index.php) for examples and tell the AI what you like about them.
+4. **Choose a layout.** Ask for three concept images using the same content. Pick one or combine details. Make this choice before defining colors, typography and components.
+5. **Build in Figma.** Ask for user flows, low-fidelity wireframes, a reusable design system and high-fidelity screens. Add a clickable prototype if useful. Review the layout on your target devices.
+6. **Bring it into Roblox.** Select an approved frame. Ask for a FigtoBlox preview, review the warnings and name your test place before requesting import. Use the manual JSON path or another compatible integration if preferred. Check the result in Play.
 
-Tambahan 18 Oktober 2026: toggle **Scale/Offset**, resize **Fit / Design 1:1 shrink-only / Figma constraints**, sembilan preset animasi dengan preview panel dan runtime Roblox, serta skill Codex/Hermes `figtoblox`, `juice-animation` dan `game-ui-ux`. [Panduan fitur](docs/RESPONSIVE_MOTION_GUIDE.md), [bukti pengujian dan batas](docs/RESPONSIVE_MOTION_VERIFICATION.md). Library privat UI Resources tersedia di [gallery offline](library/ui-resources/index.html), dengan [provenance/ketentuan](library/ui-resources/README.md).
-
-Skill [game-ui-ux](skills/game-ui-ux/SKILL.md) memilih dan mengadaptasi panduan UI UX Pro Max + taste-skill untuk HUD/menu/game UI: mulai dari nol atau referensi, bangun di Figma, buat prototype, lalu export dan verifikasi di Roblox. [Sumber, versi dan keputusan adaptasi](skills/game-ui-ux/references/sources.md) serta snapshot dan lisensi MIT ada di `third_party/design-skills/`. Dataset/CLI upstream tidak ikut dipasang. [Fixture achievement](fixtures/achievement/README.md) menunjukkan batas artwork hybrid, kontrol native dan adapter prototype.
-
-MCP mendukung **beberapa file Figma sekaligus** dan batch edit (12 tool). [Panduan dan hasil tes dua dokumen](docs/MULTIFILE_FIGMA.md). UI achievement terbaru dibangun ulang dengan frame/teks/control native serta [artwork dekorasi hasil generate](fixtures/achievement/generated/README.md), tanpa potongan screenshot.
-
----
-
-## Daftar Isi
-
-1. [Arsitektur & Alur Kerja](#1-arsitektur--alur-kerja)
-2. [Struktur Folder Repository](#2-struktur-folder-repository)
-3. [Persiapan di Komputer Baru (Clone & Setup)](#3-persiapan-di-komputer-baru-clone--setup)
-4. [Cara Pasang & Pakai](#4-cara-pasang--pakai)
-   - [A. Menjalankan Local Bridge Server](#a-menjalankan-local-bridge-server)
-   - [B. Memasang Plugin di Figma Desktop](#b-memasang-plugin-di-figma-desktop)
-   - [C. Memasang Plugin di Roblox Studio](#c-memasang-plugin-di-roblox-studio)
-   - [D. Konfigurasi Roblox Open Cloud API Key (Auto-Upload Gambar)](#d-konfigurasi-roblox-open-cloud-api-key-auto-upload-gambar)
-5. [Alur Penggunaan Sehari-hari](#5-alur-penggunaan-sehari-hari)
-6. [Konvensi Layer & Tag Interaksi](#6-konvensi-layer--tag-interaksi)
-7. [Dokumen Perencanaan & Analisis Referensi](#7-dokumen-perencanaan--analisis-referensi)
-8. [MCP untuk Codex & Hermes](#8-mcp-untuk-codex--hermes)
-
----
-
-## 1. Arsitektur & Alur Kerja
-
-```mermaid
-flowchart LR
-    A["Figma Desktop Plugin\n(figma-plugin)"] -->|"1. Baca Selection + Export PNG"| B["Blueprint JSON + Asset Manifest"]
-    B -->|"2a. Live via localhost:8790"| C["Local Bridge Server\n(bridge-local)"]
-    B -->|"2b. Manual JSON / File"| D["Roblox Studio Plugin\n(studio-plugin)"]
-    C -->|"3. Auto-Upload PNG (Opsional)\n+ Cache SHA-256"| E["Roblox Open Cloud\nAssets API"]
-    E -->|"Decal Asset ID"| C
-    C -->|"4. Live Sync / Poll"| D
-    D -->|"5. Build / Reconcile Tree\n+ Resolve Decal → Image ID"| F["StarterGui / Workspace\n(Editable Roblox UI)"]
-```
-
-### Tiga Komponen Utama:
-1. **`figma-plugin/` (TypeScript + HTML UI):**
-   - Membaca *frame/selection* di Figma melalui Figma Plugin API.
-   - Menormalisasi posisi, ukuran, warna, *auto-layout* (`UIListLayout` / `UIGridLayout` / `UIPadding`), *corner radius* (`UICorner`), *stroke* (`UIStroke`), *gradient* (`UIGradient`), dan *shadow* (`UIShadow`).
-   - Memilih secara cerdas mana layer yang menjadi **Native Roblox Instance** dan mana vektor/dekorasi kompleks yang di-*raster/bake* menjadi **PNG**.
-   - Menampilkan **Diagnostics & Structure Preview** sebelum dikirim.
-2. **`bridge-local/` (Local Service di `http://localhost:8790`):**
-   - Jembatan lokal di PC kamu sendiri (tanpa biaya *cloud* / *subscription*).
-   - Menyimpan antrian *blueprint* untuk fitur **Live Sync** antara Figma dan Roblox Studio.
-   - *(Opsional)* Meng-upload gambar PNG ke **Roblox Open Cloud Assets API** menggunakan API Key pribadi kamu, lengkap dengan **SHA-256 Content Cache** agar gambar yang tidak berubah tidak pernah di-upload ulang.
-3. **`studio-plugin/` (Luau Roblox Studio Plugin):**
-   - Membangun hierarki UI di `StarterGui` secara *verbatim* dari Blueprint JSON.
-   - **Kalibrasi Font Otomatis:** Menyesuaikan *em-ratio* dan *baseline* antara font Figma dan 42 font bawaan Roblox.
-   - **Resolusi Decal → Image ID:** Mengubah Decal ID hasil upload Open Cloud menjadi Image ID (`rbxassetid://...`) secara otomatis dengan `game:GetObjects()`, lengkap dengan *placeholder* ungu saat gambar masih dimoderasi Roblox.
-   - **Live Sync In-Place Diffing:** Meng-update desain berdasarkan `FigmaNodeId` dan atribut `FW_Owned` tanpa menghapus `LocalScript`, `Script`, atau child tambahan yang kamu pasang di Studio.
-   - **UI Tools:** Konverter cepat **Scale ↔ Offset**, *9-point Anchor Snapping*, dan pengubah kelas elemen (`Frame` ↔ `TextButton` ↔ `ImageButton` ↔ `ScrollingFrame`).
-
----
-
-## 2. Struktur Folder Repository
-
-```text
-FigtoBlox/
-├── README.md                          # Panduan utama instalasi, arsitektur, dan penggunaan
-├── .gitignore                         # Melindungi .env (API Key), node_modules, dan file sementara
-├── .env.example                       # Template konfigurasi untuk bridge-local
-├── docs/
-│   ├── PROMPT_IMPROVE_AI_FIGMA_ROBLOX.md    # Master AI System Prompt, dual-bridge workflow, & quality rules
-│   ├── UI_UNIFIED_PLAN.md                   # Master plan modal UI (Daily Tasks, Settings, Rewards, RacePrep)
-│   ├── PROMPT_IMPLEMENT_TOONY_HUD.md        # Prompt & helper Luau untuk HUD 3D Jelly Cushion
-│   ├── FIGMA_ROBLOX_PRIVATE_PLUGIN_PLAN.md  # Rencana teknis, tahapan (P0-P3), dan acceptance criteria
-│   └── REFERENCE_ANALYSIS.md                # Dokumentasi teknis hasil bedah arsitektur referensi
-├── figma-desktop-bridge/              # Plugin Figma Desktop Bridge & MCP server untuk manipulasi AI kanvas
-│   ├── plugin/                        # Manifest, code.js, ui.html untuk Figma Desktop (Plugins -> Development)
-│   ├── mcp-server/                    # MCP bridge-session runner untuk Codex / Claude / Antigravity
-│   └── README.md                      # Panduan lengkap setup & pemakaian Figma Desktop Bridge
-├── schema/                            # Kontrak JSON Schema untuk Blueprint & Asset Manifest
-├── figma-plugin/                      # Source code plugin exporter Figma ke Roblox Studio (TypeScript)
-├── bridge-local/                      # Local server (localhost:8790) untuk Live Sync & Open Cloud Upload
-├── studio-plugin/                     # Source code plugin importer Roblox Studio (Luau / Rojo)
-├── fixtures/                          # Contoh payload blueprint JSON untuk pengujian
-└── reference/                         # (Di-ignore Git) File referensi lokal (.rbxm & hasil ekstraksi)
-```
-
----
-
-## 3. Persiapan di Komputer Baru (Clone & Setup)
-
-Karena repository ini tersimpan di GitHub (`https://github.com/akashakthi/FigtoBlox`), kamu bisa menggunakannya di komputer/laptop mana saja dengan langkah berikut:
+## Install with AI
 
 ```powershell
-# 1. Clone repository
 git clone https://github.com/akashakthi/FigtoBlox.git
-cd FigtoBlox
-
-# 2. Salin template environment untuk Local Bridge
-Copy-Item .env.example .env
+Set-Location FigtoBlox
 ```
 
-> [!IMPORTANT]
-> File `.env` sudah masuk di `.gitignore` sehingga **API Key Roblox kamu tidak akan pernah ter-upload ke GitHub**. Setiap kali pindah PC baru, cukup isi ulang file `.env` di PC tersebut.
+Open that folder with a local assistant that can read files and run commands. Paste this request.
 
----
+> Read docs/START_HERE.md. Set up FigtoBlox for my current AI client, including the figtoblox-ui skill, Figma plugin, Studio plugin and MCP connection. Preserve existing settings. Walk me through any plugin imports or permissions I need to handle. Verify my selected Figma frame with a preview. Stop before sending or uploading.
 
-## 4. Cara Pasang & Pakai
+Claude Code, Codex and Antigravity users can start with the [skill installation guide](skills/README.md). For ChatGPT or a custom assistant without local access, use the prompts and manual steps. Chat alone cannot install plugins on your computer.
 
-### A. Menjalankan Local Bridge Server (`localhost:8790`)
-Local Bridge menghubungkan Figma Desktop langsung ke Roblox Studio. Install dependency sekali dengan `npm ci --prefix bridge-local`; internet diperlukan bila memakai auto-upload Open Cloud.
+## Install manually on Windows
 
-- **Kontrol koneksi langsung di plugin Figma:** toggle **Bridge ON/OFF** ada di header panel FigtoBlox. OFF menghentikan polling, MCP baru dan pengiriman dari file itu; preview lokal, Motion dan Copy JSON tetap tersedia. Pilihan disimpan per file pada perangkat ini. File Figma lain tetap bisa terhubung.
-- Server lokal tetap berjalan di background agar toggle ON dapat menyambung kembali. Plugin Figma tidak bisa menjalankan atau menghentikan proses Node di Windows. Pekerjaan yang sudah dimulai sebelum OFF bisa tetap selesai. Bridge terbaru langsung menyembunyikan panel OFF dari daftar dokumen MCP dan membatalkan antrean yang belum dikirim; bridge lama tetap mengikuti toggle lokal, tetapi daftar MCP baru diperbarui setelah session kedaluwarsa.
-- **Setup server lokal bila belum berjalan:**
-  ```powershell
-  node bridge-local/server.mjs
-  ```
-- Server akan aktif di `http://localhost:8790` dan sudah memuat contoh kode siap pakai: **`SHOP01`**.
-
-### B. Memasang Plugin di Figma Desktop
-File hasil build (`figma-plugin/dist/code.js`) **sudah disertakan langsung di repository**, sehingga tidak wajib menjalankan `npm install`:
-1. Buka aplikasi **Figma Desktop**.
-2. Buka file desain kamu, lalu klik menu **Plugins** → **Development** → **Import plugin from manifest...**
-3. Pilih file [`figma-plugin/manifest.json`](./figma-plugin/manifest.json) dari folder project ini.
-4. Untuk menjalankan plugin: klik kanan di kanvas → **Plugins** → **Development** → **FigtoBlox — Roblox UI Bridge**.
-5. *(Opsional)* Setelah mengedit source code/UI/shared motion, jalankan `node figma-plugin/build.mjs` untuk memperbarui `dist/code.js` dan `dist/ui.html`. Manifest memakai kedua hasil build ini. Buka ulang plugin agar source terbaru termuat.
-
-### C. Memasang Plugin di Roblox Studio
-File plugin siap pakai ([`dist/FigtoBlox.rbxm`](./dist/FigtoBlox.rbxm)) **sudah disertakan di repository** (dan di PC ini sudah otomatis terpasang di `%LOCALAPPDATA%\Roblox\Plugins\FigtoBlox.rbxm`):
-- **Cara Cepat di PC Baru:** Jalankan script installer:
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\install-studio-plugin.ps1
-  ```
-- **Atau Salin Manual:** Copy file [`dist/FigtoBlox.rbxm`](./dist/FigtoBlox.rbxm) ke folder `%LOCALAPPDATA%\Roblox\Plugins\`.
-- Buka **Roblox Studio** → buka tab **Plugins** → klik tombol **FigtoBlox** atau **UI Tools**.
-- Saat pertama kali terhubung ke `localhost:8790`, Studio akan meminta izin HTTP untuk `localhost` — klik **Allow**.
-
-### D. Konfigurasi Roblox Open Cloud API Key (Auto-Upload Gambar)
-Jika kamu ingin gambar/vektor dari Figma otomatis di-upload ke akun/grup Roblox kamu tanpa lewat Asset Manager manual:
-
-1. Buka [Roblox Creator Hub — API Keys](https://create.roblox.com/dashboard/credentials).
-2. Klik **Create API Key**:
-   - **Name:** `FigtoBlox Local Bridge`
-   - **Access Permissions:** Tambahkan **`assets`** → centang **`Read`** dan **`Write`**.
-   - **IP Allowlist:** Masukkan `0.0.0.0/0` (agar tidak gagal saat IP internet rumah berubah).
-3. Salin API Key yang muncul, lalu masukkan ke file `.env` di root project atau `bridge-local/.env`:
-   ```env
-   PORT=8790
-   ROBLOX_API_KEY=isi_api_key_open_cloud_kamu_di_sini
-   ROBLOX_CREATOR_TYPE=User          # Pilih "User" atau "Group"
-   ROBLOX_CREATOR_ID=123456789       # Isi User ID atau Group ID Roblox kamu
-   ```
-
----
-
-## 5. Alur Penggunaan Sehari-hari
-
-### Cara 1: Mode Live Sync (Otomatis & Real-time via Local Bridge)
-1. Pastikan **Local Bridge** menyala (`npm run start` di `bridge-local`).
-2. Di **Roblox Studio**, buka panel **FigtoBlox**, pilih tab **Live**, dan aktifkan **Live Sync + Auto-Sync**.
-3. Di **Figma Desktop**, klik Frame UI yang ingin kamu kirim, buka plugin **FigtoBlox**, cek preview/diagnostics, lalu klik **Send to Studio**.
-4. Desain langsung muncul di `StarterGui` dalam hitungan detik!
-5. Kalau kamu mengubah warna, teks, atau posisi di Figma lalu klik **Send to Studio** lagi, plugin akan **meng-update elemen yang berubah saja** tanpa merusak `LocalScript` yang sudah kamu tulis di dalam UI tersebut.
-
-### Cara 2: Mode Manual / JSON Code (Tanpa Local Bridge / Tanpa API Key)
-1. Di plugin **Figma**, pilih Frame lalu klik **Export JSON Blueprint** (dan unduh ZIP gambar bila ada).
-2. Di **Roblox Studio**, buka panel **FigtoBlox**, tempelkan (*paste*) JSON Blueprint atau masukkan kode impor, lalu klik **Import**.
-3. Untuk gambar manual, upload melalui Roblox **Asset Manager** lalu tempelkan `rbxassetid://` pada tabel mapping asset di plugin.
-
----
-
-## 6. Konvensi Layer & Tag Interaksi
-
-Kamu bisa mengatur perilaku elemen langsung dari panel plugin atau dengan menambahkan akhiran (*tag*) pada nama layer di Figma:
-
-| Tag Nama Layer di Figma | Hasil di Roblox Studio |
-|---|---|
-| `Shop_button` | Dikonversi menjadi `TextButton` / `ImageButton` dengan efek *hover/press* |
-| `ShopModal_panel` | Ditandai sebagai panel modal yang bisa dibuka/ditutup |
-| `BtnShop_open:ShopModal` | Tombol yang otomatis membuka `ShopModal` saat diklik |
-| `BtnExit_close` | Tombol untuk menutup panel induknya |
-| `TabItems_tab` | Tombol navigasi tab di dalam grup tab |
-| `ItemList_scroll` | Dikonversi menjadi `ScrollingFrame` dengan perhitungan `CanvasSize` otomatis |
-| `Cards_grid` | Menggunakan `UIGridLayout` + `UIPadding` |
-| `Menu_list` | Menggunakan `UIListLayout` |
-| `Search_textbox` | Dikonversi menjadi `TextBox` dengan teks desain sebagai `PlaceholderText` |
-| `Coins_bind:Player.Coins` | Mengikat teks label ke sumber data runtime / atribut pemain |
-| `Artwork_img` / `_bake` | Memaksa layer (beserta anak-anaknya) di-*raster* menjadi satu gambar PNG utuh |
-
----
-
-## 7. Dokumen Perencanaan & Analisis Referensi
-
-- **[RESPONSIVE_ANIMATION_PLAN.md](docs/RESPONSIVE_ANIMATION_PLAN.md):** Plan Scale/Offset, resource artwork, preview tween Figma dan export animasi Roblox; mencatat checkpoint draft sizing dan tahapan verifikasi.
-
-- **[MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md):** Setup konektor MCP lokal, 12 tool termasuk multi-file/batch, tiga skill Codex/Hermes, dan pengujian.
-- **[MCP_VERIFICATION.md](docs/MCP_VERIFICATION.md):** Hasil tes otomatis, import/reimport live, custom script preservation dan batas pengujian.
-- **[FIGBLOX_FRAMEWISP_COMPARISON.md](docs/FIGBLOX_FRAMEWISP_COMPARISON.md):** Kelebihan/kekurangan kedua produk, arah gabungan FigtoBlox dan batas implementasi aktual.
-
-- **[FIGMA_ROBLOX_PRIVATE_PLUGIN_PLAN.md](docs/FIGMA_ROBLOX_PRIVATE_PLUGIN_PLAN.md):** Dokumen rencana induk (*master plan*), pembagian prioritas fitur (**P0, P1, P2, P3**), aturan integrasi repo, dan kriteria pengujian (*acceptance criteria*).
-- **[REFERENCE_ANALYSIS.md](docs/REFERENCE_ANALYSIS.md):** Catatan teknis hasil analisis statis terhadap arsitektur plugin referensi (`Framewisp.rbxm`), mencakup struktur JSON Blueprint, rumus kalibrasi font, algoritma rekonsiliasi *Live Sync*, dan konversi *Scale ↔ Offset*.
-
-## 8. MCP untuk Codex & Hermes
-
-`mcp-server/` menghubungkan AI ke exporter FigtoBlox dan importer Studio existing. AI bisa inspect Figma, preview blueprint, kirim ke satu Studio tujuan, dan membaca konfirmasi import. Jalur ini menggunakan plugin **FigtoBlox** (`figma-plugin/manifest.json`); modul **Figma Desktop Bridge** tetap jalur WebSocket terpisah.
+Install Node.js 20+ with npm, Figma Desktop and Roblox Studio. Run these commands from the cloned folder.
 
 ```powershell
-npm --prefix mcp-server install --ignore-scripts
+npm ci --prefix bridge-local --ignore-scripts
+npm ci --prefix mcp-server --ignore-scripts
 node figma-plugin/build.mjs
-node bridge-local/server.mjs
 ```
 
-Pasang konfigurasi MCP dan skill `figtoblox`, `juice-animation`, `game-ui-ux` ke Codex/Hermes dengan `scripts/install_mcp.py` menggunakan Python 3.11+ dengan PyYAML. Installer membuat backup dan mempertahankan konfigurasi integrasi lain. Detail instalasi, probe, dan checklist live ada di **[MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md)**.
+1. **Skill.** Copy the whole [figtoblox-ui](skills/figtoblox-ui/SKILL.md) folder into your client's supported skill directory. Keep the references and templates together. Skip this for a plugin-only workflow.
+2. **Figma.** In Figma Desktop, choose Plugins → Development → Import plugin from manifest. Select `figma-plugin/manifest.json`. Open your file and run **FigtoBlox — Roblox UI Bridge**. Turn Bridge on and keep its panel open.
+3. **Studio.** Back up any installed copy. Copy [FigtoBlox.rbxm](dist/FigtoBlox.rbxm) to `%LOCALAPPDATA%\Roblox\Plugins`. Reopen Studio when safe, launch FigtoBlox in a test place, allow local HTTP and enable Live Sync and Auto-Sync for a live connection.
+4. **Bridge.** For AI control, [configure local MCP](docs/START_HERE.md#path-b--do-the-same-steps-manually) with Node and the absolute path to `mcp-server/server.mjs`. It starts or reuses the bridge. Without MCP, start `node bridge-local/server.mjs` once for live transfers. For offline exchange use the Figma plugin's Copy JSON and paste into the Studio importer.
+5. **Verify.** Try the [SHOP01 fixture](docs/MAINTAINED_PATHS.md#no-key-first-run) or run `node mcp-server/probe.mjs`. Check the document, selected frame and destination before a transfer. For image uploads see [optional Open Cloud and .env setup](skills/figtoblox/references/image-uploads.md). Keep credentials out of chat and Git.
 
-Jalankan `npm --prefix mcp-server test` untuk tes otomatis. Tes ini memakai simulasi receiver/Plugin API; screenshot, import live, custom script preservation dan Play perlu diverifikasi terpisah. Status `pending` berarti antre, sedangkan `applied` berarti Studio telah mengirim ACK untuk revisi tersebut.
+## Start a design
+
+> Use figtoblox-ui. My game is [short description]. I need [screens] for [devices]. Ask about my style or references first. Show three different layout images and wait for my choice. Then build one editable screen with reusable components in the Figma file I name. Let me review it before expanding the rest.
+
+For an existing project, paste the file link and specify which decisions are already approved. Use [the prompt cookbook](skills/figtoblox-ui/references/workflow/cookbook.md) for revisions, prototype testing and handoff.
+
+## City Watch · Explore a working example
+
+![City Watch HUD with a playable inventory, upgrade, quests and shop](docs/images/city-watch-hud.png)
+
+<!-- city-watch-links -->
+[Explore the design file](https://www.figma.com/design/pwcWKmg9GssDEukgneNX6M/DummyUI?node-id=3-11623)
+<!-- /city-watch-links -->
+
+[Build the editable starter and offline prototype](templates/figma-starter/README.md) · [Read the sample PRD](templates/figma-starter/PRD.md)
+
+This file is a reference. Adapt it to the project. A small feature can live on one page with named sections. For a larger UI, group related screens by task. Organize the library from tokens and atoms through reusable controls, panels and screens where it helps.
+
+The example follows **00 Overview → 01 References → 02 Flow → 03 Wireframes → 04 Foundations → 05 UI Kit → 06 Hi-Fi → 07 Prototype → 08 Handoff**. Use 99 for experiments and retired work. Try Bag, compare Reef Blade, reject an equip attempt, then retry. The Daily and Shop branches show claim and purchase feedback.
+
+[Try the nine workflow prompts](skills/figtoblox-ui/references/workflow/cookbook.md) · [Inspect the City Watch component system](templates/figma-starter/SYSTEM.md) · [Equipment pattern](docs/images/city-watch-equipment.png) · [Button states](docs/images/city-watch-buttons.png) · [Daily quests](docs/images/city-watch-daily.png) · [Victory](docs/images/city-watch-victory.png)
+
+| Name | What it covers |
+|---|---|
+| **FigtoBlox** | The product, Figma exporter and Roblox Studio importer |
+| **FigtoBlox AI** | Start with [figtoblox-ui](skills/figtoblox-ui/SKILL.md) for style choices, layouts, components, prototypes, UI motion and Roblox handoff. See the [installation guide](skills/README.md). |
+| **FigtoBlox Bridge** | The [local service and MCP connection](docs/MCP_CONNECTOR.md) |
+| **FigtoBlox Design Kit** | [Compact and Full Figma starter templates](templates/figma-starter/README.md) with local example assets |
+| **FigtoBlox Docs** | [Implementation roadmap](docs/FIGTOBLOX_UI_MASTER_PLAN.md), [release inventory](docs/RELEASE_INVENTORY.md) and [distribution review](docs/DISTRIBUTION_REVIEW.md) |
+
+In Figma Desktop, open **FigtoBlox — Roblox UI Bridge**. The separate Figma Desktop Bridge is a legacy integration. Keep existing plugin IDs, MCP tool names, blueprint formats and Studio ownership attributes intact.
+
+## Prepare an editable handoff
+
+Use descriptive names and keep text and controls separate from artwork. For example, use `Equip_button`, `Equipment_panel`, `Close_button_close`, `Items_scroll`, `ItemCards_grid` and `Artwork_img`. Keep the image tag on artwork only. A parent tagged for baking can flatten controls. Inspect the blueprint before sending. See [export review](docs/QUALITY_REVIEW_GUIDE.md) and [responsive layout and motion](docs/RESPONSIVE_MOTION_GUIDE.md).
+
+The example uses simulated outcomes. Your game still owns inventory, rewards, transactions and persistence. Preview, importer acknowledgement and a successful Play test are separate checks.
+
+## Maintainer notes
+
+[Archived Indonesian guide](docs/LEGACY_README_ID.md) · [Maintained tools](docs/MAINTAINED_PATHS.md) · [Distribution review](docs/DISTRIBUTION_REVIEW.md)
+
+This is a development checkout. The example link opens the design in Figma subject to its sharing permissions. Review the distribution inventory before sharing a copy outside the team.

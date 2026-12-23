@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City Watch • FigtoBlox Design Kit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10141e;color:white;font:15px Arial,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px 2.3%;background:#192132;flex-wrap:wrap;border-bottom:1px solid #36405a}
+header b{margin-right:auto;font-size:18px;letter-spacing:-.5px}header a,select{font:inherit;background:#2b3851;color:white;padding:9px 14px;border:0;text-decoration:none;border-radius:4px;max-width:240px}
+header a:last-child{background:#ffe449;color:#10141e;font-weight:700}
+#viewport{display:flex;justify-content:center;align-items:center;position:relative;overflow:hidden}
+#canvas{position:absolute;transform-origin:center;font-family:Inter,Arial,sans-serif;overflow:hidden}
+.layer{display:block;position:absolute;white-space:pre-wrap;text-decoration:none;letter-spacing:-.014em}
+a.layer:hover,a.layer:focus-visible{outline:3px solid #24b6ff;outline-offset:2px;filter:brightness(1.08)}
+a.layer:active{transform:scale(.975)}
+.mark:after{position:absolute;content:"";left:9px;top:9px;width:18px;height:14px;border-top:6px solid white;border-left:9px solid white}
+@media(max-width:760px){header{gap:6px;padding:6px}header b{display:none}header a,select{padding:6px;font-size:13px;max-width:35vw}}
+.pressable{transition:box-shadow .11s,translate .11s,filter .11s}
+.pressable:hover{translate:0 -2px;filter:brightness(1.07)!important}
+.pressable:active{translate:0 4px;box-shadow:inset 0 -2px #a76910,0 2px #10182866!important}
+@media(prefers-reduced-motion:reduce){.pressable,.pressable:active{transition:none;translate:none;transform:none!important}}
+#canvas{view-transition-name:city-watch}
+::view-transition-old(city-watch),::view-transition-new(city-watch){animation-duration:220ms;animation-timing-function:ease-in-out}
+@media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+</style>
+<header><b>FigtoBlox &nbsp; / &nbsp; City Watch</b><select id="jump" aria-label="Go to a frame"></select><a href="#01">Contents</a><a href="#08">Concepts</a><a href="#browse">Try inventory</a><a href="#hud">Play from HUD</a></header>
+<main id="viewport"><div id="canvas"></div></main>
+<script>
+/*KIT_SOURCE*/
+const canvas=document.getElementById('canvas'), jump=document.getElementById('jump');
+const kit=compose('full',defaults()), scenes=kit.topics.flatMap(t=>t.boards);
+const images={};
+for(const [id,encoded] of Object.entries(kitArt)){
+  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+  images[id]=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
+}
+for(const b of scenes)jump.add(new Option(b.name,b.id));
+jump.onchange=()=>location.hash=jump.value;
+function fit() {
+  const h=innerHeight-document.querySelector('header').offsetHeight;
+  document.getElementById('viewport').style.height=h+'px';
+  canvas.style.transform='scale('+Math.min(innerWidth/canvas.offsetWidth,h/canvas.offsetHeight)+')';
+}
+function show(){
+  const b=scenes.find(s=>s.id===location.hash.slice(1))||scenes[0];
+  jump.value=b.id;
+  canvas.replaceChildren();
+  Object.assign(canvas.style,{width:(b.width||1440)+'px',height:(b.height||900)+'px',background:b.background});
+  for(const n of b.nodes){
+    const target=n.link||n.to;
+    const node=document.createElement(target?'a':'div');
+    node.className='layer'+(n.mark?' mark':'');
+    if(target){node.href='#'+target;node.setAttribute('aria-label',n.text||n.name)}
+    if(n.text!==undefined)node.textContent=n.text;
+    node.dataset.name=n.name;
+    Object.assign(node.style,{left:n.x+'px',top:n.y+'px',width:n.w+'px',height:n.h+'px',backgroundColor:n.fill||'transparent',
+      color:n.color||'inherit',borderRadius:n.r+'px',fontSize:(n.size||16)+'px',fontWeight:n.weight||400,
+      textAlign:(n.align||'left').toLowerCase(),lineHeight:Math.ceil((n.size||16)*1.24)+'px',opacity:n.opacity??1});
+    if(n.poly)node.style.clipPath='polygon('+n.poly.map(p=>p[0]+'% '+p[1]+'%').join(',')+')';
+    if(n.display){node.style.fontFamily='Impact, Haettenschweiler, Arial Narrow, sans-serif';node.style.fontWeight='400'}
+    if(n.button){
+      const v=surface(n);
+      Object.assign(node.style,{display:'grid',placeItems:'center',background:'linear-gradient('+v.colors[0]+','+v.colors[1]+')',
+        border:Math.max(2,Math.round(n.h/30))+'px solid #10131d',paddingBottom:v.depth*.5+'px',
+        boxShadow:'inset 0 4px 1px #ffffffba,inset 0 -'+v.depth+'px '+v.colors[2]+',0 '+v.shadow+'px '+v.shadow*.8+'px #10182860',
+        top:(n.y+v.offset)+'px'});
+      if(n.to)node.classList.add('pressable');
+    }
+    if(n.image){
+      node.style.backgroundImage='url('+images[n.image]+')';
+      node.style.backgroundRepeat='no-repeat';
+      node.style.backgroundSize=n.crop?'cover':'contain';
+      node.style.backgroundPosition=n.crop?'80% 50%':'center';
+      if(n.topCrop){node.style.backgroundPosition='center top';node.style.backgroundSize='cover'}
+      if(n.grey)node.style.filter='grayscale(1)';
+      if(n.tile!==undefined){
+        const cols=n.image==='menu'?4:6,rows=n.image==='menu'?3:4;
+        node.style.backgroundSize=cols*100+'% '+rows*100+'%';
+        node.style.backgroundPosition=(n.tile%cols)*100/(cols-1)+'% '+Math.floor(n.tile/cols)*100/(rows-1)+'%';
+      }
+    }
+    if(n.victory){node.style.backgroundSize='147.06% 121.8%';node.style.backgroundPosition='right top'}
+    if(n.portrait){node.style.backgroundSize='671.14% 377.36%';node.style.backgroundPosition='77.08% 5.17%'}
+    if(n.hidden)node.style.display='none';
+    if(n.circle)node.style.borderRadius='50%';
+    if(n.outline){node.style.webkitTextStroke=n.outline*1.7+'px '+(n.strokeColor||'#090D18');node.style.paintOrder='stroke fill'}
+    if(n.edge)node.style.boxShadow='inset 0 0 0 '+n.edge+'px #090D18';
+    if(n.dots){node.style.background='radial-gradient('+n.fill+' 25%,transparent 27%) 0 0/14px 14px';node.style.pointerEvents='none'}
+    canvas.append(node);
+  }
+  fit();
+}
+window.addEventListener('resize',fit);
+window.addEventListener('hashchange',()=>{
+  if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(show);
+  else show();
+});
+show();
+</script>
+</html>

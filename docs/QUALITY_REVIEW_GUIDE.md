@@ -2,7 +2,7 @@
 
 ## Bridge and delivery
 
-Bridge ON is the saved connection preference for this file. The adjacent status becomes connected only after both service health and the exact document poll succeed. Reconnect retries registration and saving. A failed save remains visible separately from connection state. OFF prevents new polling/dispatch; work already sent may finish.
+Bridge ON is the saved connection preference for this file. The adjacent status becomes connected only after both service health and the exact document poll succeed. ON automatically retries failed registration. Reconnect immediately retries registration and saving. OFF retries an unconfirmed disconnect twice. See [startup and recovery](MCP_CONNECTOR.md#bridge-startup-and-recovery). A failed save remains visible separately from connection state. OFF prevents new polling/dispatch; work already sent may finish.
 
 After Send, the revision shows **Menunggu Studio** until an exact transfer/sequence receipt arrives. Applied confirms importer acknowledgement, not correct appearance or Play interaction. Failed shows the import error. A missing receipt never becomes a success message; automatic checks stop after 40 attempts, and Reconnect resumes them.
 

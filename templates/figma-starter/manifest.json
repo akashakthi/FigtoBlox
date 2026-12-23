@@ -1,0 +1,29 @@
+{
+  "name": "FigtoBlox Design Kit — Starter",
+  "id": "figtoblox-design-kit-starter",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": [
+    "figma"
+  ],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": [
+      "none"
+    ]
+  },
+  "menu": [
+    {
+      "name": "Create Compact · 10 sections",
+      "command": "compact"
+    },
+    {
+      "name": "Create Full · 10 pages",
+      "command": "full"
+    },
+    {
+      "name": "Check this copy",
+      "command": "validate"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "button": [
+    {
+      "preset": "buttonScale",
+      "durationMs": 150,
+      "easing": {
+        "style": "Quad",
+        "direction": "Out"
+      },
+      "parameters": {
+        "scaleTo": 1.04,
+        "pressScale": 0.96
+      }
+    }
+  ],
+  "compactButton": [
+    {
+      "preset": "buttonScale",
+      "durationMs": 120,
+      "easing": {
+        "style": "Quad",
+        "direction": "Out"
+      },
+      "parameters": {
+        "scaleTo": 1.02,
+        "pressScale": 0.98
+      }
+    }
+  ],
+  "panel": [
+    {
+      "preset": "modal",
+      "durationMs": 240,
+      "easing": {
+        "style": "Quad",
+        "direction": "Out"
+      },
+      "parameters": {
+        "scaleFrom": 0.9
+      }
+    }
+  ],
+  "drawer": [
+    {
+      "preset": "slide",
+      "durationMs": 220,
+      "easing": {
+        "style": "Quad",
+        "direction": "Out"
+      },
+      "parameters": {
+        "x": 32,
+        "y": 0,
+        "unit": "designPx"
+      }
+    }
+  ],
+  "reward": [
+    {
+      "preset": "pop",
+      "durationMs": 320,
+      "easing": {
+        "style": "Spring",
+        "direction": "Out"
+      },
+      "parameters": {
+        "scaleFrom": 0.86
+      }
+    }
+  ]
+}

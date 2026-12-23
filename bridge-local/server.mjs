@@ -3,7 +3,6 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { HUD_RESTYLE_SCRIPT } from "./hud-restyle-script.mjs";
 import { FigmaSessions } from "./figma-sessions.mjs";
 import { processArtwork } from "./artwork.mjs";
 import { makeHandoff } from "./handoff.mjs";
@@ -809,18 +808,28 @@ const server = http.createServer(async (req, res) => {
     // Registered panels receive only their own request, once. Legacy health never broadcasts it.
     if (req.method === "POST" && pathname === "/api/figma/poll") {
       const session=figmaSessions.register(await readJsonBody(req));
-      return sendJson(res,200,{ok:true,pendingFigmaExec:figmaSessions.poll(session.sessionId)});
+      return sendJson(res,200,{ok:true,enabled:session.enabled,pendingFigmaExec:figmaSessions.poll(session.sessionId)});
     }
 
     // 13. Live Figma Plugin API Execution
+    // The project-specific HUD recipe is optional in the portable bridge.
+    const restyle = (req.method === "GET" && pathname === "/api/restyle-hud-script") ||
+      (req.method === "POST" && pathname === "/api/restyle-hud");
+    let hudRecipe;
+    if (restyle) {
+      if (!fs.existsSync(path.join(__dirname, "hud-restyle-script.mjs"))) {
+        return sendJson(res, 404, { ok: false, error: "Optional HUD recipe is not installed" });
+      }
+      hudRecipe = (await import("./hud-restyle-script.mjs")).HUD_RESTYLE_SCRIPT;
+    }
     if (req.method === "GET" && pathname === "/api/restyle-hud-script") {
-      return sendJson(res, 200, { ok: true, code: HUD_RESTYLE_SCRIPT });
+      return sendJson(res, 200, { ok: true, code: hudRecipe });
     }
 
     if (req.method === "POST" && ["/api/figma-exec", "/api/figma-export", "/api/restyle-hud"].includes(pathname)) {
       const body = await readJsonBody(req);
       const isExport = pathname === "/api/figma-export";
-      const code = pathname === "/api/restyle-hud" ? HUD_RESTYLE_SCRIPT : String(body.code || "");
+      const code = restyle ? hudRecipe : String(body.code || "");
       if (!isExport && !code.trim()) {
         return sendJson(res, 400, { ok: false, error: "Code parameter is required" });
       }

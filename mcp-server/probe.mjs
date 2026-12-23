@@ -3,7 +3,7 @@ import {StdioClientTransport} from "@modelcontextprotocol/sdk/client/stdio.js";
 import {fileURLToPath} from "node:url";
 
 const client = new Client({name: "figtoblox-probe", version: "1.0.0"});
-const transport = new StdioClientTransport({command: process.execPath, args: [fileURLToPath(new URL("server.mjs", import.meta.url))], stderr: "pipe"});
+const transport = new StdioClientTransport({command: process.execPath, env: {...process.env, FIGTOBLOX_AUTOSTART: "0"}, args: [fileURLToPath(new URL("server.mjs", import.meta.url))], stderr: "pipe"});
 try {
   await client.connect(transport);
   const {tools} = await client.listTools();

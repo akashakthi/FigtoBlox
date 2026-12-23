@@ -89,8 +89,12 @@ export async function callTool(bridge, name, args = {}) {
   if (name === "figtoblox_status") {
     const status = await bridge.request("/api/mcp/status");
     if (args.probeFigma) {
-      try { status.figma = {connected: true, ...await bridge.execute(inspectCode, args.documentKey, 5000,args.sessionId)}; }
-      catch (error) { status.figma = {connected: false, error: error.message}; }
+      try { status.figma = {connected: true, ...await bridge.execute(inspectCode, args.documentKey, 15000, args.sessionId)}; }
+      catch (error) {
+        status.figma = {connected: false, error: error.message};
+        if (/expired|timeout|timed out/i.test(error.message))
+          status.figma.recovery = "Bring the target Figma tab and exporter panel to the foreground. Check Bridge ON, refresh session IDs and retry this read-only probe before editing.";
+      }
     }
     return textResult(status);
   }

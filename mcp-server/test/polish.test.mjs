@@ -74,3 +74,19 @@ test('baked controls are diagnosed and editable text override beats an image nam
  const text=node({name:'Title_image',type:'TEXT',characters:'Live',fontName:{family:'Inter',style:'Regular'},fontSize:18,getPluginData:k=>k==='figtoblox_override'?'textlabel':''});
  const n=(await exporter(text)()).blueprint.root;assert.equal(n.className,'TextLabel');assert.equal(n.attributes.FTB_SourceOverride,'textlabel');assert.equal(n.attributes.FTB_ExportDecision,'native');
 });
+
+test('City Watch scroll bounds account for centered pivots and real overflow',async()=>{
+  for(const centered of [true,false]){
+    const child=(x,y,width,height)=>node({x,y,width,height,relativeTransform:centered?[[1,0,x],[0,1,y]]:undefined});
+    const root=node({name:'Items_scroll',width:812,height:548,overflowDirection:'VERTICAL',
+      children:[child(16,16,780,516),child(0,532,812,16)]});
+    for(const c of root.children)c.parent=root;
+    const run=exporter(root);
+    const fit=(await run()).blueprint.root;
+    assert.equal(fit.className,'ScrollingFrame');
+    assert.equal(fit.properties.CanvasSize,undefined);
+    assert.equal(fit.properties.AutomaticCanvasSize,'Y');
+    root.height=480;
+    assert.deepEqual((await run()).blueprint.root.properties.CanvasSize,{w:812,h:548});
+  }
+});

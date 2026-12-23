@@ -12,6 +12,9 @@ yarn.lock
 !.env.example
 bridge-local/cache/
 bridge-local/data/
+bridge-local/*.log
+*.figtoblox-backup-*
+**/references/local-install.md
 
 # Build & Temporary Artifacts
 *.rbxl
@@ -28,3 +31,6 @@ reference/
 # Local experiments and intermediate generation output
 /tmp/
 /output/
+
+# Private per-project work records
+.figtoblox/projects/

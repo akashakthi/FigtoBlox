@@ -316,6 +316,7 @@
     <button id="bridgeReconnect" class="bridge-switch" title="Coba sambungkan dan simpan pengaturan lagi" disabled>Reconnect</button>
   </div>
   <div id="bridgeSettingStatus" role="status" style="padding:4px 12px;color:var(--dim);font-size:10px;"></div>
+  <div id="bridgeRetry" hidden role="status" style="padding:4px 12px;color:var(--warn);font-size:11px;"></div>
 
   <div class="summary-bar">
     <div class="sel-row">
@@ -724,7 +725,9 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
     const BRIDGE_URL = "http://localhost:8790";
     let currentBlueprint = null;
     let bridgeOnline = false;
-    let bridgeEnabled=null, bridgeGeneration=0, bridgePollController=null, bridgeConnectionController=null, bridgeRegistration=Promise.resolve({ok:true});
+    let bridgeEnabled=null, bridgeGeneration=0, bridgePollController=null, bridgeConnectionController=null;
+    let registeredGeneration=-1, offRetryTimer;
+    const bridgeRetry=document.getElementById('bridgeRetry');
     let bridgeSettingRequest=0;
     let documentContext=null, bridgePolling=false;
     let lastExecutedReqId = null;
@@ -769,22 +772,46 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
       for(const id of ['btnSendLive','btnSaveConfig','btnPullStudio','btnRestyleHud','btnExportZip']){const button=document.getElementById(id);if(button)button.disabled=bridgeEnabled!==true||!bridgeOnline;}
       document.getElementById('bridgeReconnect').disabled=bridgeEnabled!==true;
     }
+    async function registerConnection(enabled,generation){
+      const controller=new AbortController();
+      bridgeConnectionController=controller;
+      const timeout=setTimeout(()=>controller.abort(),2500);
+      try {
+        const response=await fetch(`${BRIDGE_URL}/api/figma/connection`,{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...documentContext,enabled,revision:generation}),signal:controller.signal
+        });
+        if(response.status===404)return; // Legacy bridge, local toggle still applies.
+        if(!response.ok)throw Error('Registrasi file gagal (HTTP '+response.status+')');
+        const ack=await response.json();
+        if(!ack.ok||(typeof ack.enabled==='boolean'&&ack.enabled!==enabled))throw Error('Status bridge belum sesuai');
+      } finally {
+        clearTimeout(timeout);
+        if(bridgeConnectionController===controller)bridgeConnectionController=null;
+      }
+    }
+    async function notifyOff(generation,attempt=0){
+      if(generation!==bridgeGeneration||bridgeEnabled!==false||!documentContext)return;
+      try {
+        await registerConnection(false,generation);
+        if(generation===bridgeGeneration)bridgeRetry.hidden=true;
+      } catch {
+        if(generation!==bridgeGeneration)return;
+        bridgeRetry.textContent='OFF di panel ini. Server belum mengonfirmasi.';
+        bridgeRetry.hidden=false;
+        if(attempt<2)offRetryTimer=setTimeout(()=>notifyOff(generation,attempt+1),1500*(attempt+1));
+      }
+    }
     function setBridgeEnabled(enabled,persist=true){
       bridgeEnabled=enabled;bridgeOnline=false;const revision=++bridgeGeneration;
+      clearTimeout(offRetryTimer);
+      bridgeRetry.hidden=true;
       bridgePollController?.abort();
       bridgeConnectionController?.abort();
       const toggle=document.getElementById('bridgeToggle');toggle.disabled=false;toggle.setAttribute('aria-checked',String(enabled));toggle.textContent=enabled?'Bridge ON':'Bridge OFF';
       bridgeDot.className='dot';bridgeText.textContent=enabled?'Menyambungkan…':'Koneksi dimatikan';syncBridgeControls();
       if(persist){document.getElementById('bridgeSettingStatus').textContent='Menyimpan pengaturan…';parent.postMessage({pluginMessage:{type:'SET_BRIDGE_ENABLED',enabled,requestId:++bridgeSettingRequest}},'*');}
-      if(documentContext){
-        const registrationController=new AbortController(),registrationTimeout=setTimeout(()=>registrationController.abort(),2500);
-        bridgeConnectionController=registrationController;
-        bridgeRegistration=fetch(`${BRIDGE_URL}/api/figma/connection`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...documentContext,enabled,revision}),signal:registrationController.signal}).then(response=>{
-          // Older bridges still obey the local polling/dispatch toggle.
-          if(!response.ok&&response.status!==404)throw Error('Registrasi file gagal (HTTP '+response.status+')');
-          return {ok:true};
-        }).catch(error=>({ok:false,error:error.name==='AbortError'?'Registrasi file timeout':error.message})).finally(()=>clearTimeout(registrationTimeout));
-      }
+      if(!enabled)notifyOff(revision);
       if(enabled)checkBridgeStatus();else setStatus('Bridge OFF untuk file ini. Preview, Motion dan Copy JSON tetap tersedia.');
     }
     document.getElementById('bridgeToggle').addEventListener('click',()=>setBridgeEnabled(!bridgeEnabled));
@@ -810,8 +837,11 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
       const generation=bridgeGeneration,controller=new AbortController();bridgePollController=controller;
       const timeout=setTimeout(()=>controller.abort(),5000);
       try {
-        const registration=await bridgeRegistration;if(generation!==bridgeGeneration||!bridgeEnabled)return;
-        if(!registration.ok)throw Error(registration.error);
+        if(registeredGeneration!==generation){
+          await registerConnection(true,generation);
+          if(generation!==bridgeGeneration||!bridgeEnabled)return;
+          registeredGeneration=generation;
+        }
         const res = await fetch(`${BRIDGE_URL}/api/status`,{signal:controller.signal});
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
@@ -831,10 +861,11 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
         if(documentContext){
           const poll=await fetch(`${BRIDGE_URL}/api/figma/poll`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(documentContext),signal:controller.signal});
           if(!poll.ok)throw Error('Document registration failed');
-          const result=await poll.json();if(result.ok===false)throw Error(result.error||'Registrasi file ditolak');
+          const result=await poll.json();if(result.ok===false||result.enabled===false)throw Error(result.error||'Registrasi file ditolak');
           data.pendingFigmaExec=result.pendingFigmaExec;
         }
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
+        bridgeRetry.hidden=true;
         bridgeOnline=true;bridgeDot.className='dot ok';bridgeText.textContent=`${studioText} · ${cloudText}`;bridgeText.title=bridgeText.textContent;syncBridgeControls();
         if (data.pendingFigmaExec && data.pendingFigmaExec.reqId && data.pendingFigmaExec.reqId !== lastExecutedReqId) {
           lastExecutedReqId = data.pendingFigmaExec.reqId;
@@ -857,6 +888,9 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
       } catch(error) {
         if(generation!==bridgeGeneration||!bridgeEnabled)return;
         bridgeOnline = false;
+        registeredGeneration=-1;
+        bridgeRetry.textContent='Bridge ON · Mencoba lagi otomatis. Jika server mati, buka start-bridge.bat di folder FigtoBlox.';
+        bridgeRetry.hidden=false;
         bridgeDot.className = "dot warn";
         bridgeText.textContent = 'Bridge Offline · '+(error.name==='AbortError'?'Koneksi timeout':error.message);
         bridgeText.title=bridgeText.textContent;
@@ -865,6 +899,10 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
     }
     checkBridgeStatus();
     setInterval(checkBridgeStatus, 1500);
+    window.addEventListener('focus',checkBridgeStatus);
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden)checkBridgeStatus();
+    });
 
     // Render hierarchy tree
     function renderTree(rootNode) {
@@ -1084,7 +1122,7 @@ if(typeof module!=='undefined')module.exports=FigtoBloxImageDiff;
       if(msg?.blueprint)msg.blueprint.importPolicy=document.getElementById('importPolicy')?.value||'merge';
       if (!msg) return;
 
-      if(msg.type==='BRIDGE_SETTINGS'){setBridgeEnabled(msg.enabled!==false,false);if(msg.error)document.getElementById('bridgeSettingStatus').textContent=msg.error;return;}
+      if(msg.type==='BRIDGE_SETTINGS'){if(bridgeSettingRequest>0)return;setBridgeEnabled(msg.enabled!==false,false);if(msg.error)document.getElementById('bridgeSettingStatus').textContent=msg.error;return;}
       if(msg.type==='BRIDGE_SETTING_SAVED'||msg.type==='BRIDGE_SETTING_ERROR'){
         if(msg.requestId!==undefined&&msg.requestId!==bridgeSettingRequest)return;
         document.getElementById('bridgeSettingStatus').textContent=msg.type==='BRIDGE_SETTING_SAVED'?'Pengaturan tersimpan untuk file ini.':msg.error;

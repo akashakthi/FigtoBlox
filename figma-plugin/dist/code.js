@@ -448,6 +448,7 @@ figma.showUI(__html__, { width: 420, height: 640, themeColors: true });
 let exportSizingMode = "scale";
 let exportLayoutPolicy = "fit";
 let exportBridgeEnabled = true;
+let bridgeSettingTouched = false;
 let bridgeSettingsWrite = Promise.resolve();
 let exportSettingsWrite = Promise.resolve();
 let layoutSettingsTouched = false;
@@ -1096,8 +1097,14 @@ async function convertBaseNode(node, parent, ctx, zIndexCounter) {
         childrenSpecs.push(childSpec);
         const cp = childSpec.properties.Position || { x: 0, y: 0 };
         const cs = childSpec.properties.Size || { w: 0, h: 0 };
-        maxRight = Math.max(maxRight, cp.x + cs.w);
-        maxBottom = Math.max(maxBottom, cp.y + cs.h);
+        // Position is the anchor location. Figma transforms normally use a centered pivot.
+        const anchor = childSpec.properties.AnchorPoint || [0, 0];
+        const angle = (childSpec.properties.Rotation || 0) * Math.PI / 180;
+        const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle));
+        const centerX = cp.x + (0.5 - anchor[0]) * cs.w;
+        const centerY = cp.y + (0.5 - anchor[1]) * cs.h;
+        maxRight = Math.max(maxRight, centerX + (cos * cs.w + sin * cs.h) / 2);
+        maxBottom = Math.max(maxBottom, centerY + (sin * cs.w + cos * cs.h) / 2);
       }
     }
 
@@ -1386,11 +1393,16 @@ figma.ui.onmessage = async (msg) => {
     figma.ui.postMessage({type:'DOCUMENT_CONTEXT',...documentContext()});
     if (msg.type === "INIT") {
       try {
-        exportBridgeEnabled = (await figma.clientStorage.getAsync('figtoblox_bridge_enabled:'+documentContext().documentKey)) !== false;
-        figma.ui.postMessage({type:'BRIDGE_SETTINGS',enabled:exportBridgeEnabled});
+        const savedEnabled = await figma.clientStorage.getAsync('figtoblox_bridge_enabled:'+documentContext().documentKey);
+        if(!bridgeSettingTouched){
+          exportBridgeEnabled = savedEnabled !== false;
+          figma.ui.postMessage({type:'BRIDGE_SETTINGS',enabled:exportBridgeEnabled});
+        }
       } catch {
-        exportBridgeEnabled=false;
-        figma.ui.postMessage({type:'BRIDGE_SETTINGS',enabled:false,error:'Pengaturan tidak bisa dibaca. Bridge dimatikan; klik ON untuk mencoba lagi.'});
+        if(!bridgeSettingTouched){
+          exportBridgeEnabled=false;
+          figma.ui.postMessage({type:'BRIDGE_SETTINGS',enabled:false,error:'Pengaturan tidak bisa dibaca. Bridge dimatikan; klik ON untuk mencoba lagi.'});
+        }
       }
       try {
         const savedSizingMode = await figma.clientStorage.getAsync("figtoblox_sizing_mode");
@@ -1403,6 +1415,7 @@ figma.ui.onmessage = async (msg) => {
     await sendSelectionPreview(msg.type==='INIT'?exportMode:msg.mode || exportMode);
   } else if (msg.type === 'SET_BRIDGE_ENABLED') {
     if(typeof msg.enabled!=='boolean')return;
+    bridgeSettingTouched=true;
     exportBridgeEnabled=msg.enabled;
     const key='figtoblox_bridge_enabled:'+documentContext().documentKey,value=exportBridgeEnabled;
     bridgeSettingsWrite=bridgeSettingsWrite.catch(()=>{}).then(()=>figma.clientStorage.setAsync(key,value));

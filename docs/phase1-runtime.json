@@ -1,0 +1,31 @@
+{
+  "bridge": [
+    "bridge-local/package.json",
+    "bridge-local/package-lock.json",
+    "bridge-local/server.mjs",
+    "bridge-local/figma-sessions.mjs",
+    "bridge-local/artwork.mjs",
+    "bridge-local/handoff.mjs"
+  ],
+  "connector": [
+    "mcp-server/package.json",
+    "mcp-server/package-lock.json",
+    "mcp-server/server.mjs",
+    "mcp-server/local-bridge.mjs",
+    "mcp-server/bridge-client.mjs",
+    "mcp-server/tools.mjs",
+    "mcp-server/probe.mjs"
+  ],
+  "contracts": [
+    "shared/export-policy.cjs",
+    "shared/image-diff.cjs",
+    "shared/layout-core.cjs",
+    "shared/motion-core.cjs",
+    "shared/motion-presets.json",
+    "shared/review-core.cjs",
+    "schema/blueprint.schema.json"
+  ],
+  "example": [
+    "fixtures/sample_shop_modal.json"
+  ]
+}
